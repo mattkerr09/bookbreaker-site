@@ -15,6 +15,7 @@ from datetime import date
 
 from content import cta, e, faq, nfl_credit
 from nfl import TEAM_BY_CODE
+from pages import TEAM_CHECKER_SLUG
 from player_data import (MAIN_STAT, PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES, read_2026_rows,
                          read_player_rows)
 from stats import (BANDS, HORIZON, MIN_FUTURE, NFL_READ, NFL_READ_2026, NFL_SOURCE, band, current_season_scores,
@@ -316,6 +317,7 @@ def checker_body(player_count: int) -> str:
             '<p class="checker-status" aria-live="polite">Loading players.</p>'
             '<div id="result" aria-live="polite"><noscript><p>The checker needs JavaScript. Each player page under '
             '<a href="/nfl-player-stats/">NFL player stats</a> shows 2025 and 2026 counts at a fixed mark without it.</p></noscript></div>'
+            f'<p>Use the <a href="/{TEAM_CHECKER_SLUG}/">NFL team points checker</a> to count team points.</p>'
             '<h2>How the later check works</h2>'
             '<p>The rate in your window falls in one of five bands: under 40%, 40 to 59%, 60 to 69%, 70 to 79%, and 80% '
             'and over. The checker walks through the player\'s games in date order. At each game it reads only the window '

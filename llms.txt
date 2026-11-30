@@ -52,11 +52,12 @@ The individual player pages use their own logs for the later check. Their mark c
 
 ## Page families
 
-6 main pages:
+7 main pages:
 
 - [Home](https://bookbreaker.bet/) shows the app plan, the free checker, computed examples, dated price comparisons and questions covered by the guides.
 - [Price](https://bookbreaker.bet/pricing/) gives the planned licence, optional updates and totals with and without those updates.
 - Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
+- The free [NFL team points checker](https://bookbreaker.bet/nfl-team-points-checker/) counts games at a points mark you choose.
 - [Privacy](https://bookbreaker.bet/privacy/) covers the site's visit counts and the app's planned account and privacy details.
 - [Support](https://bookbreaker.bet/support/) gives the email address and what to include when asking for help.
 - [About](https://bookbreaker.bet/about/) names the maker and credits the NFL data.

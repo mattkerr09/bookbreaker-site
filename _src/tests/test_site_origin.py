@@ -42,7 +42,8 @@ class OriginAndCreditTests(unittest.TestCase):
             build.main()
 
     def test_every_data_page_has_the_credit_in_sources(self):
-        for path in ['index.html', *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS, 'nfl-player-runs/index.html']:
+        for path in ['index.html', *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS, 'nfl-player-runs/index.html',
+                     'nfl-team-points-checker/index.html']:
             with self.subTest(path=path):
                 source = (self.site / path).read_text()
                 assert_credit(self, source)
@@ -71,6 +72,8 @@ class OriginAndCreditTests(unittest.TestCase):
         self.assertEqual(occurrences, [('build.py', declaration)])
 
     def test_one_origin_switch_updates_all_metadata_sitemap_and_llms(self):
+        breadcrumb_parents = {'nfl-player-runs/index.html': '/nfl-player-stats/',
+                              'nfl-team-points-checker/index.html': '/nfl-team-scoring/'}
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
             with patch.object(build, 'SITE', site), patch.object(build, 'ORIGIN', NEW_ORIGIN), redirect_stdout(io.StringIO()):
@@ -94,9 +97,9 @@ class OriginAndCreditTests(unittest.TestCase):
                         elif schema['@type'] == 'WebSite':
                             self.assertEqual(schema['url'], expected)
                         elif schema['@type'] == 'BreadcrumbList':
-                            self.assertEqual(relative, 'nfl-player-runs/index.html')
+                            self.assertIn(relative, breadcrumb_parents)
                             self.assertEqual([item['item'] for item in schema['itemListElement']],
-                                             [NEW_ORIGIN + '/', NEW_ORIGIN + '/nfl-player-stats/', expected])
+                                             [NEW_ORIGIN + '/', NEW_ORIGIN + breadcrumb_parents[relative], expected])
                         else:
                             self.assertEqual(relative, 'index.html')
                             self.assertIn(schema['@type'], {'Organization', 'Person', 'FAQPage'})

@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from content import cell, e, nfl_credit, table
 from nfl import TEAM_BY_CODE, count_text, interval
+from pages import TEAM_CHECKER_SLUG as SLUG
 from stats import (BANDS, HORIZON, MIN_FUTURE, NFL_READ, NFL_READ_2026, NFL_SOURCE, band, current_season_scores,
                    rate, season_scores, spots)
 
-SLUG = 'team-points-checker'
 TITLE = 'NFL team points checker'
 DESCRIPTION = ('Choose an NFL team and see how often it scored or allowed your chosen number of points in its last '
                '5 or 10 games. See what followed similar past runs.')

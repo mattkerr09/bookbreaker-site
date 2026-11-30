@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="msvalidate.01" content="34D102FD9C044A2BDA597B176842725B" />
+<title>NFL team points checker</title>
+<meta name="description" content="Choose an NFL team and see how often it scored or allowed your chosen number of points in its last 5 or 10 games. See what followed similar past runs.">
+<link rel="canonical" href="https://bookbreaker.bet/nfl-team-points-checker/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BookBreaker">
+<meta property="og:title" content="NFL team points checker">
+<meta property="og:description" content="Choose an NFL team and see how often it scored or allowed your chosen number of points in its last 5 or 10 games. See what followed similar past runs.">
+<meta property="og:url" content="https://bookbreaker.bet/nfl-team-points-checker/">
+<meta property="og:image" content="https://bookbreaker.bet/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#050507">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<style>
+.trend{max-width:30rem;margin:2.2rem auto 0;text-align:left;background:var(--card);border:1px solid var(--rule);
+  border-radius:var(--r);padding:1.25rem 1.35rem;box-shadow:0 20px 60px -30px var(--glow)}
+.trend-top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.trend-q{font-weight:600;font-size:1.02rem;color:var(--ink)}
+.trend-n{font-family:var(--mono);font-size:var(--t-2);color:var(--ink-3)}
+.trend-big{font-size:2.6rem;font-weight:650;letter-spacing:-.03em;margin:.35rem 0 .1rem;color:var(--ink)}
+.trend-big small{font-size:1rem;font-weight:500;color:var(--ink-2);margin-left:.4rem;letter-spacing:0}
+.trend-range{font-size:var(--t-3);color:var(--ink-2)}
+.trend-bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:1rem 0 .4rem}
+.trend-bars i{display:block;height:28px;border-radius:4px;background:rgba(255,255,255,.08)}
+.trend-bars i.y{background:linear-gradient(180deg,#8b89ff,#4f4dff)}
+.trend-held{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:.9rem}
+.trend-held div{background:var(--card-2);border-radius:var(--r-sm);padding:.7rem .8rem}
+.trend-held small{display:block;font-size:var(--t-1);color:var(--ink-3);text-transform:uppercase;letter-spacing:.08em}
+.trend-held b{font-size:1.15rem;color:var(--ink)}
+.trend-src{font-size:var(--t-1);color:var(--ink-3);margin-top:.8rem}
+.soon{display:inline-block;margin-bottom:1rem;padding:.35rem .8rem;border-radius:999px;font-size:.82rem;font-weight:600;
+  color:var(--accent-hi);background:rgba(91,91,255,.12);border:1px solid rgba(139,137,255,.3)}
+.price-plain{max-width:34rem;margin:1.4rem auto 0;font-size:1rem;color:var(--ink-2)}
+.prose-page{max-width:var(--measure-page);margin:0 auto;padding:3rem 0}
+.prose-page h1{font-size:clamp(2rem,4.6vw,3rem);letter-spacing:-.035em}
+.prose-page h2{margin-top:2rem;font-size:1.3rem}
+.checker-form{display:grid;grid-template-columns:auto 1fr;gap:.6rem 1rem;align-items:center;max-width:34rem;margin:1.5rem 0}
+.checker-form input,.checker-form select{font:inherit;font-size:1rem;padding:.55rem .7rem;border-radius:var(--r-sm);
+  border:1px solid var(--rule);background:var(--card);color:var(--ink);min-width:0}
+.checker-status{font-size:var(--t-2);color:var(--ink-3)}
+.checker-card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:1.25rem 1.35rem;margin:1rem 0 2rem}
+.checker-big{font-size:2.6rem;font-weight:650;letter-spacing:-.03em;margin:.2rem 0;color:var(--ink)}
+</style>
+<script defer data-domain="bookbreaker.bet" src="https://plausible.io/js/script.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://bookbreaker.bet/"}, {"@type": "ListItem", "position": 2, "name": "NFL team scoring", "item": "https://bookbreaker.bet/nfl-team-scoring/"}, {"@type": "ListItem", "position": 3, "name": "NFL team points checker", "item": "https://bookbreaker.bet/nfl-team-points-checker/"}]}</script>
+</head>
+<body class="search">
+<header><nav><a class="brand" href="/"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bbTile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b89ff"/><stop offset="1" stop-color="#4341e6"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#bbTile)"/><path d="M22 9h14a11 11 0 010 22H22z" fill="#fff"/><path d="M17 34h17a11 11 0 010 22H17z" fill="#fff"/></svg>BookBreaker</a><span class="links"><a href="/#what">The plan</a><a href="/pricing/">Price</a><a href="/#questions">Questions</a></span></nav></header>
+<main>
+<article><section class="hero search-hero"><h1>NFL team points checker</h1><p class="lede">Choose a team, a points mark and the last 5 or 10 games. Count how often the team scored at least that many points or allowed that many or fewer.</p></section><div class="search-body" id="team-checker" data-source="/nfl-team-points-checker/nfl.json"><form autocomplete="off"><fieldset class="checker-form" disabled><legend>Choose games to count</legend><label for="team-code">Team</label><select id="team-code"><option value="ARI">Arizona Cardinals</option><option value="ATL">Atlanta Falcons</option><option value="BAL">Baltimore Ravens</option><option value="BUF">Buffalo Bills</option><option value="CAR">Carolina Panthers</option><option value="CHI">Chicago Bears</option><option value="CIN">Cincinnati Bengals</option><option value="CLE">Cleveland Browns</option><option value="DAL">Dallas Cowboys</option><option value="DEN">Denver Broncos</option><option value="DET" selected>Detroit Lions</option><option value="GB">Green Bay Packers</option><option value="HOU">Houston Texans</option><option value="IND">Indianapolis Colts</option><option value="JAX">Jacksonville Jaguars</option><option value="KC">Kansas City Chiefs</option><option value="LV">Las Vegas Raiders</option><option value="LAC">Los Angeles Chargers</option><option value="LA">Los Angeles Rams</option><option value="MIA">Miami Dolphins</option><option value="MIN">Minnesota Vikings</option><option value="NE">New England Patriots</option><option value="NO">New Orleans Saints</option><option value="NYG">New York Giants</option><option value="NYJ">New York Jets</option><option value="PHI">Philadelphia Eagles</option><option value="PIT">Pittsburgh Steelers</option><option value="SF">San Francisco 49ers</option><option value="SEA">Seattle Seahawks</option><option value="TB">Tampa Bay Buccaneers</option><option value="TEN">Tennessee Titans</option><option value="WAS">Washington Commanders</option></select><label for="team-stat">Stat</label><select id="team-stat"><option value="scored" selected>Points scored</option><option value="allowed">Points allowed</option></select><label for="team-mark">Points</label><input id="team-mark" type="number" min="0" step="1" inputmode="numeric" value="24" required><label for="team-window">Games</label><select id="team-window"><option value="5">Last 5</option><option value="10" selected>Last 10</option></select><button class="btn primary" type="submit">Check</button></fieldset></form><p class="checker-status" role="status"></p><noscript><p>Turn on JavaScript to try another result.</p></noscript><div class="checker-card" aria-live="polite" aria-atomic="true">
+<h2 data-title>Detroit Lions, last 10</h2>
+<p data-mark>Scored 24 points or more</p>
+<p class="checker-big" data-count>7 of 10</p>
+<p data-range>Wilson 95% range 40% to 89%.</p>
+<div class="trend-bars" data-bars aria-hidden="true"><i class="y"></i><i class="y"></i><i class="y"></i><i class="y"></i><i class="y"></i><i class=""></i><i class=""></i><i class=""></i><i class="y"></i><i class="y"></i></div>
+<h3>After similar past runs</h3>
+<p data-band>70 to 79% band</p>
+<p><strong data-later-count>Too few past spots to tell</strong></p>
+<p data-later-range>14 later games. This check needs 15.</p>
+</div><div class="scroll" role="region" tabindex="0" aria-label="Detroit Lions, games counted"><table><caption>Detroit Lions, games counted</caption><thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Home or away</th><th scope="col">Points scored</th><th scope="col">Points allowed</th><th scope="col">Met the mark</th></tr></thead><tbody><tr><td>2026-09-13</td><td>New Orleans Saints</td><td>Home</td><td>31</td><td>30</td><td>Yes</td></tr><tr><td>2026-09-17</td><td>Buffalo Bills</td><td>Away</td><td>31</td><td>41</td><td>Yes</td></tr><tr><td>2026-09-27</td><td>New York Jets</td><td>Home</td><td>31</td><td>24</td><td>Yes</td></tr><tr><td>2026-10-04</td><td>Carolina Panthers</td><td>Away</td><td>26</td><td>32</td><td>Yes</td></tr><tr><td>2026-10-11</td><td>Arizona Cardinals</td><td>Away</td><td>45</td><td>21</td><td>Yes</td></tr><tr><td>2026-10-25</td><td>Green Bay Packers</td><td>Home</td><td>20</td><td>17</td><td>No</td></tr><tr><td>2026-11-01</td><td>Minnesota Vikings</td><td>Home</td><td>19</td><td>15</td><td>No</td></tr><tr><td>2026-11-08</td><td>Miami Dolphins</td><td>Away</td><td>19</td><td>9</td><td>No</td></tr><tr><td>2026-11-15</td><td>New England Patriots</td><td>Home</td><td>35</td><td>10</td><td>Yes</td></tr><tr><td>2026-11-22</td><td>Tampa Bay Buccaneers</td><td>Home</td><td>31</td><td>21</td><td>Yes</td></tr></tbody></table></div><h2>How we counted</h2><p>We used played regular-season games from 2025 and 2026. A score equal to your mark counts for either stat. The Wilson 95% range shows how much uncertainty comes with a short count.</p><p>We look back through the same team’s games, using the same mark and window. When a past window lands in the same rate band, we count up to 5 games played after it. Each later game counts once. We show a later result when there are at least 15 later games.</p><p>The checker describes past games and does not say what comes next.</p><section class="sources"><h2>Sources</h2><ul><li><a href="https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv">nflverse schedules</a>. 2025 data read <time datetime="2026-10-22">2026-10-22</time>. 2026 data read <time datetime="2026-11-24">2026-11-24</time>.</li><li>NFL data: <a href="https://github.com/nflverse/nflverse-data">nflverse</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Counts and ranges computed by BookBreaker.</li></ul></section></div></article><script src="/nfl-team-points-checker/checker.js" defer></script>
+</main>
+<footer>
+<div class="foot-grid">
+<div>
+<p class="foot-brand">BookBreaker</p>
+<p data-claim="desktop"><span class="coming">Coming</span> <span class="claim-text">BookBreaker will be a sports statistics app for Mac and Windows.</span></p>
+<p>Built by Matthew Kerr in Grand Rapids, MI &middot; <a href="mailto:matthew@kerrandcompanyholdings.com">Email</a></p>
+</div>
+<div>
+<p class="foot-head">Site</p>
+<p><a href="/">Home</a></p>
+<p><a href="/pricing/">Price</a></p>
+<p><a href="/streak-checker/">Streak checker</a></p>
+<p><a href="/privacy/">Privacy</a></p>
+<p><a href="/support/">Support</a></p>
+</div>
+<div>
+<p class="foot-head">Guides</p>
+<ul class="guide-links" aria-label="Guides"><li><a href="/nba-player-stats-app/">An NBA player stats app checklist</a></li><li><a href="/free-nba-player-game-logs/">Where can I read free NBA player game logs?</a></li><li><a href="/pay-once-sports-stats-app/">Can I pay once for a sports stats app?</a></li><li><a href="/linemate-alternative/">Looking for a Linemate alternative for stats?</a></li><li><a href="/how-often-did-a-player-clear-a-number/">How often did a player clear a number?</a></li><li><a href="/is-a-10-game-trend-reliable/">Is a 10-game trend reliable?</a></li><li><a href="/did-the-trend-hold-up/">Did the trend hold up in later games?</a></li><li><a href="/does-a-player-streak-hold-up/">Does a player&#x27;s streak hold up in the next games?</a></li><li><a href="/nfl-nba-player-stats-on-windows/">NFL and NBA player stats on Windows</a></li><li><a href="/sports-stats-app-no-account/">A sports stats app with no account</a></li><li><a href="/nfl-team-scoring/">NFL team scoring</a></li><li><a href="/nfl-player-stats/">NFL player stats</a></li><li><a href="/streak-checker/">Free NFL streak checker</a></li></ul>
+</div>
+<div>
+<p class="foot-head">Company</p>
+<p><a href="/about/">About</a></p>
+<p><a href="https://kerrandcompanyholdings.com/">Made by Kerr &amp; Company</a></p>
+</div>
+</div>
+<p class="foot-fine">Not affiliated with the NBA, NFL, MLB or NHL, or with any team. Names and statistics only. Checked
+<time datetime="2026-11-22">22 November 2026</time>.</p>
+</footer>
+<script>
+/* Two-way scroll reveal; content is visible without JavaScript. */
+(function () {
+  var root = document.documentElement; root.classList.add('js');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var els = document.querySelectorAll('.reveal');
+  if (reduce || !('IntersectionObserver' in window)) { for (var i = 0; i < els.length; i++) els[i].classList.add('in'); return; }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (x) { x.target.classList.toggle('in', x.isIntersecting); });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  for (var j = 0; j < els.length; j++) io.observe(els[j]);
+})();
+</script>
+</body>
+</html>

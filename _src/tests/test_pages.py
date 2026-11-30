@@ -50,10 +50,11 @@ class BuildAndPageTests(unittest.TestCase):
         self.assertEqual(len(SEARCH_PAGES), 10)
         self.assertEqual(len(set(SEARCH_PATHS)), 10)
         core = {'index.html', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'about/index.html',
-                'streak-checker/index.html', '404.html'}
+                'streak-checker/index.html', 'nfl-team-points-checker/index.html', '404.html'}
         data = {*SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS, 'nfl-player-runs/index.html'}
         self.assertEqual(set(PUBLISHED), core | data | {'home.js', 'streak-checker/nfl.json',
-                         'streak-checker/checker.js', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
+                         'streak-checker/checker.js', 'nfl-team-points-checker/nfl.json',
+                         'nfl-team-points-checker/checker.js', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
         actual = {str(p.relative_to(SITE)) for p in SITE.rglob('*.html')
                   if not any(part.startswith('.') for part in p.relative_to(SITE).parts)
                   and p.relative_to(SITE).parts[0] != '_src'}
@@ -61,7 +62,8 @@ class BuildAndPageTests(unittest.TestCase):
         sitemap = ET.fromstring(read('sitemap.xml'))
         ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
         entries = {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in sitemap}
-        expected_urls = {ORIGIN + p for p in ('/', '/pricing/', '/privacy/', '/support/', '/about/', '/streak-checker/')} | {
+        expected_urls = {ORIGIN + p for p in ('/', '/pricing/', '/privacy/', '/support/', '/about/', '/streak-checker/',
+                                             '/nfl-team-points-checker/')} | {
             f'{ORIGIN}/{p["slug"]}/' for p in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]}
         self.assertEqual(set(entries), expected_urls)
         self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in [*PLAYER_DATA_PAGES, PLAYER_RUNS]}, {PLAYER_2026_READ})
@@ -77,6 +79,37 @@ class BuildAndPageTests(unittest.TestCase):
             self.assertIn(f'{ORIGIN}/{page["slug"]}/', llms)
             self.assertIn(page['note'], llms)
         self.assertFalse((SITE / 'guides').exists())
+
+    def test_team_checker_is_listed_once_with_its_data_read_date(self):
+        path = 'nfl-team-points-checker/index.html'
+        url = f'{ORIGIN}/nfl-team-points-checker/'
+        ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
+        data_read = json.loads(read('nfl-team-points-checker/nfl.json'))['read']['2026']
+
+        def inventory(paths):
+            self.assertEqual(paths.count(path), 1, 'published path')
+
+        def sitemap(source):
+            dates = [u.findtext(ns + 'lastmod') for u in ET.fromstring(source)
+                     if u.findtext(ns + 'loc') == url]
+            self.assertEqual(dates, [data_read], 'sitemap entry and read date')
+
+        def llms(source):
+            self.assertEqual(source.count(f']({url})'), 1, 'llms link')
+
+        xml = read('sitemap.xml')
+        txt = read('llms.txt')
+        entry = f'<url><loc>{url}</loc><lastmod>{data_read}</lastmod></url>'
+        for verify, source, broken in (
+                (inventory, PUBLISHED, [*PUBLISHED, path]),
+                (sitemap, xml, xml.replace(entry, entry + entry)),
+                (sitemap, xml, xml.replace(entry, entry.replace(data_read, '2000-01-01'))),
+                (llms, txt, txt.replace(f']({url})', ']', 1))):
+            with self.subTest(check=verify.__name__):
+                self.assertNotEqual(source, broken)
+                with self.assertRaises(AssertionError):
+                    verify(broken)
+                verify(source)
 
     def test_template_guides_links_and_shared_early_cta(self):
         home = Document(read('index.html')).root

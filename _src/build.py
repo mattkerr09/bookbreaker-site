@@ -16,6 +16,7 @@ import checker
 import home_content
 import nfl_runs
 import og
+import team_checker
 from content import CLAIMS, FACTS, NFL_LICENSE_LABEL, cell, claim, cta, guide_links, nfl_credit, source_shown, table
 from pages import (DATA_PAGES, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PAGES, PLAYER_RUNS, PUBLISHED_ISO,
                    SEARCH_PAGES, SITE_CHECKED, SITE_CHECKED_ISO)
@@ -42,7 +43,8 @@ CRAWLERS = ("*", "Googlebot", "Bingbot", "Applebot", "GPTBot", "OAI-SearchBot", 
             "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot")
 # Dates are for changes to each page's own content.
 CORE_MODIFIED = {"/": "2026-11-30", "/pricing/": CHECKED_ISO, "/privacy/": CHECKED_ISO,
-                 f"/{checker.SLUG}/": PLAYER_2026_READ, "/support/": "2026-11-30", "/about/": "2026-11-30"}
+                 f"/{checker.SLUG}/": PLAYER_2026_READ, f"/{team_checker.SLUG}/": NFL_READ_2026,
+                 "/support/": "2026-11-30", "/about/": "2026-11-30"}
 
 
 def e(s: str) -> str:
@@ -491,6 +493,7 @@ The individual player pages use their own logs for the later check. Their mark c
 - [Home]({ORIGIN}/) shows the app plan, the free checker, computed examples, dated price comparisons and questions covered by the guides.
 - [Price]({ORIGIN}/pricing/) gives the planned licence, optional updates and totals with and without those updates.
 - Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
+- The free [NFL team points checker]({ORIGIN}/{team_checker.SLUG}/) counts games at a points mark you choose.
 - [Privacy]({ORIGIN}/privacy/) covers the site's visit counts and the app's planned account and privacy details.
 - [Support]({ORIGIN}/support/) gives the email address and what to include when asking for help.
 - [About]({ORIGIN}/about/) names the maker and credits the NFL data.
@@ -539,6 +542,13 @@ def main() -> None:
     players = player_reports()
     checker_data = checker.checker_data()
     checker_players = len(checker_data["players"])
+    team_data = team_checker.team_data()
+    team_path = f"/{team_checker.SLUG}/"
+    team_breadcrumb = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{ORIGIN}/"},
+        {"@type": "ListItem", "position": 2, "name": "NFL team scoring", "item": f"{ORIGIN}/{NFL_INDEX['slug']}/"},
+        {"@type": "ListItem", "position": 3, "name": team_checker.TITLE, "item": ORIGIN + team_path},
+    ]}
     game_count = len({game["id"] for games in current.values() for game in games})
     files = {
         "index.html": render("/", "BookBreaker: sports stats with the game count behind every trend",
@@ -553,6 +563,10 @@ def main() -> None:
                                             checker.checker_body(checker_players), "search"),
         f"{checker.SLUG}/nfl.json": json.dumps(checker_data, separators=(",", ":")),
         f"{checker.SLUG}/checker.js": checker.SCRIPT,
+        f"{team_checker.SLUG}/index.html": render(team_path, team_checker.TITLE, team_checker.DESCRIPTION,
+                                                 team_checker.checker_body(team_data), "search", [team_breadcrumb]),
+        f"{team_checker.SLUG}/nfl.json": json.dumps(team_data, separators=(",", ":")),
+        f"{team_checker.SLUG}/checker.js": team_checker.SCRIPT,
         "privacy/index.html": render("/privacy/", "Privacy: BookBreaker",
                                      "What bookbreaker.bet counts and the planned app privacy details.", privacy()),
         "support/index.html": render("/support/", f"Support: {NAME}", f"How to get help with {NAME}.", support(NAME)),

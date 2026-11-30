@@ -50,6 +50,19 @@ class LaunchBuildTests(unittest.TestCase):
             verify({p: source for p, source in pages.items() if p != target})
         verify(pages)
 
+    def test_team_checker_page_is_built_once(self):
+        target = self.out / 'nfl-team-points-checker/index.html'
+        canonical = f'<link rel="canonical" href="{launch.NEW_ORIGIN}/nfl-team-points-checker/">'
+        pages = {p: p.read_text() for p in self.out.rglob('*.html')}
+
+        def verify(sources):
+            matches = [p for p, source in sources.items() for _ in range(source.count(canonical))]
+            self.assertEqual(matches, [target])
+
+        with self.assertRaises(AssertionError):
+            verify({p: source for p, source in pages.items() if p != target})
+        verify(pages)
+
     def test_name_origin_and_analytics_moved(self):
         page = self.out / 'index.html'
         home = page.read_text()

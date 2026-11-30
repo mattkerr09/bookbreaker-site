@@ -78,6 +78,8 @@ PLAYER_RUNS = {"slug": "nfl-player-runs", "title": "NFL player runs at their yar
 PLAYER_PAGES = with_2026(player_catalog())
 PLAYER_DATA_PAGES = [PLAYER_INDEX, *PLAYER_PAGES]
 PLAYER_PATHS = [f"{page['slug']}/index.html" for page in PLAYER_DATA_PAGES]
+TEAM_CHECKER_SLUG = "nfl-team-points-checker"
 PUBLISHED = ["index.html", "home.js", "pricing/index.html", "privacy/index.html", "support/index.html", "about/index.html", "streak-checker/index.html",
              "streak-checker/nfl.json", "streak-checker/checker.js", "404.html", "llms.txt", "robots.txt", "sitemap.xml", "README.md",
+             f"{TEAM_CHECKER_SLUG}/index.html", f"{TEAM_CHECKER_SLUG}/nfl.json", f"{TEAM_CHECKER_SLUG}/checker.js",
              *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS, f"{PLAYER_RUNS['slug']}/index.html"]

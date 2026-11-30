@@ -19,6 +19,10 @@ import team_checker
 from nfl import TEAM_BY_CODE
 from page_rules import Document, clean
 
+SITE = Path(__file__).resolve().parents[2]
+TEAM_PATH = '/nfl-team-points-checker/'
+TEAM_FOLDER = SITE / TEAM_PATH.strip('/')
+
 
 def reference(team, stat, threshold, window):
     """Count with direct comparisons and scan each past run in date order."""
@@ -63,6 +67,18 @@ def cases(teams):
 def node_run(program, script, data, **payload):
     return subprocess.run(['node', '-e', program], input=json.dumps(dict(script=script, data=data, **payload)),
                           capture_output=True, text=True)
+
+
+def example_labels(team, stat, threshold, window, result):
+    later = result['later']
+    return {'title': f"{team['n']}, last {window}",
+            'mark': f'{stat.capitalize()} {threshold} points or {"more" if stat == "scored" else "fewer"}',
+            'count': f"{result['k']} of {result['n']}",
+            'range': f"Wilson 95% range {result['lo']}% to {result['hi']}%.",
+            'band': f"{result['band']} band",
+            'later-count': f"{later['k']} of {later['n']}" if later else 'Too few past spots to tell',
+            'later-range': f"Wilson 95% range {later['lo']}% to {later['hi']}%." if later else
+            f"{result['later_count']} later games. This check needs {stats.MIN_FUTURE}."}
 
 
 class TeamCheckerTests(unittest.TestCase):
@@ -258,15 +274,7 @@ const submit = () => events.submit({preventDefault() { submits++; }});
             body = Document(markup).root
             team = self.teams[code]
             result = team_checker.check(team, stat, threshold, window)
-            later = result['later']
-            expected = {'title': f"{team['n']}, last {window}",
-                        'mark': f'{stat.capitalize()} {threshold} points or {"more" if stat == "scored" else "fewer"}',
-                        'count': f"{result['k']} of {result['n']}",
-                        'range': f"Wilson 95% range {result['lo']}% to {result['hi']}%.",
-                        'band': f"{result['band']} band",
-                        'later-count': f"{later['k']} of {later['n']}" if later else 'Too few past spots to tell',
-                        'later-range': f"Wilson 95% range {later['lo']}% to {later['hi']}%." if later else
-                        f"{result['later_count']} later games. This check needs {stats.MIN_FUTURE}."}
+            expected = example_labels(team, stat, threshold, window, result)
             for name, text in expected.items():
                 self.assertEqual([clean(n.text()) for n in body.all(attr=f'data-{name}')], [text], f'example {name}')
             bars = body.all(attr='data-bars')[0]
@@ -310,6 +318,120 @@ const submit = () => events.submit({preventDefault() { submits++; }});
         with self.assertRaisesRegex(AssertionError, 'site link check'):
             verify_links(full + '<a href="https://example.invalid/">Source</a>')
         verify_links(full)
+
+
+class PublishedTeamCheckerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = (TEAM_FOLDER / 'index.html').read_text()
+        cls.player_page = (SITE / 'streak-checker/index.html').read_text()
+
+    def assert_mutation_rejected(self, verify, source, broken):
+        self.assertNotEqual(source, broken)
+        with self.assertRaises(AssertionError):
+            verify(broken)
+        verify(source)
+
+    def test_published_assets_match_the_team_module(self):
+        data = (TEAM_FOLDER / 'nfl.json').read_text()
+        script = (TEAM_FOLDER / 'checker.js').read_text()
+        expected = team_checker.team_data()
+
+        def verify_data(source):
+            self.assertEqual(json.loads(source), expected)
+
+        def verify_script(source):
+            self.assertEqual(source, team_checker.SCRIPT)
+
+        broken = json.loads(data)
+        broken['teams']['DET']['g'][-1][1] += 1
+        self.assert_mutation_rejected(verify_data, data, json.dumps(broken))
+        self.assert_mutation_rejected(verify_script, script, script + '\n')
+
+    def test_example_matches_the_selected_inputs(self):
+        teams = team_checker.team_data()['teams']
+
+        def verify(source):
+            root = Document(source).root
+            code, stat, window = [n.attrs['value'] for n in root.all('option', 'selected')]
+            team = teams[code]
+            threshold = int(root.all('input')[0].attrs['value'])
+            window = int(window)
+            result = team_checker.check(team, stat, threshold, window)
+            expected = example_labels(team, stat, threshold, window, result)
+            for name, text in expected.items():
+                self.assertEqual([clean(n.text()) for n in root.all(attr=f'data-{name}')], [text], name)
+            bars, = root.all(attr='data-bars')
+            self.assertEqual([i.attrs.get('class') == 'y' for i in bars.all('i')], result['bars'])
+            self.assertEqual(len(root.all('tbody')[0].all('tr')), result['n'])
+            self.assertIn('disabled', root.all('fieldset')[0].attrs)
+
+        self.assert_mutation_rejected(verify, self.page, self.page.replace('data-count>', 'data-count>0 of 0 ', 1))
+
+    def test_head_breadcrumb_and_footer_match_the_site(self):
+        url = site_check.build.ORIGIN + TEAM_PATH
+        player_footer = self.player_page.split('<footer>', 1)[1].split('</footer>', 1)[0]
+
+        def verify(source):
+            root = Document(source).root
+            self.assertEqual([clean(n.text()) for n in root.all('h1')], [team_checker.TITLE])
+            titles = [clean(n.text()) for n in root.all('title')]
+            self.assertEqual(len(titles), 1)
+            self.assertLess(len(titles[0]), 60)
+            self.assertEqual(titles, [team_checker.TITLE])
+            descriptions = [n.attrs['content'] for n in root.all('meta') if n.attrs.get('name') == 'description']
+            self.assertEqual(len(descriptions), 1)
+            self.assertLess(len(descriptions[0]), 155)
+            self.assertEqual(descriptions, [team_checker.DESCRIPTION])
+            canonicals = [n.attrs['href'] for n in root.all('link') if n.attrs.get('rel') == 'canonical']
+            self.assertEqual(canonicals, [url])
+            breadcrumbs = [json.loads(n.text()) for n in root.all('script')
+                           if n.attrs.get('type') == 'application/ld+json']
+            self.assertEqual([schema['@type'] for schema in breadcrumbs], ['BreadcrumbList'])
+            self.assertEqual([item['item'] for item in breadcrumbs[0]['itemListElement']],
+                             [site_check.build.ORIGIN + '/', site_check.build.ORIGIN + '/nfl-team-scoring/', url])
+            self.assertIn(f'<footer>{player_footer}</footer>', source)
+
+        for original, broken in (
+                ('<h1>', '<h1>Wrong '),
+                (f'<title>{team_checker.TITLE}', '<title>' + 'x' * 60),
+                (f'name="description" content="{team_checker.DESCRIPTION}', 'name="description" content="' + 'x' * 155),
+                (f'rel="canonical" href="{url}', 'rel="canonical" href="https://example.invalid/'),
+                ('BreadcrumbList', 'WrongType'),
+                ('<footer>', '<footer><p>Different footer</p>')):
+            with self.subTest(original=original):
+                self.assert_mutation_rejected(verify, self.page, self.page.replace(original, broken, 1))
+
+    def test_script_and_data_requests_stay_on_the_site(self):
+        def verify(source):
+            root = Document(source).root
+            self.assertFalse(root.all('base'))
+            # The site's own visit counter is the one script from another host, as on every page; the tool's script and data stay on the site.
+            counter = 'https://plausible.io/js/script.js'
+            self.assertEqual([n.attrs['src'] for n in root.all('script', 'src')], [counter, TEAM_PATH + 'checker.js'])
+            self.assertEqual([n.attrs['data-source'] for n in root.all(attr='data-source')], [TEAM_PATH + 'nfl.json'])
+            self.assertFalse([n for n in root.all('link') if n.attrs.get('as') in ('script', 'fetch')])
+
+        for asset in ('checker.js', 'nfl.json'):
+            with self.subTest(asset=asset):
+                path = TEAM_PATH + asset
+                self.assert_mutation_rejected(verify, self.page, self.page.replace(path, 'https://example.invalid' + path))
+
+    def test_counts_describe_past_games_once(self):
+        sentence = 'The checker describes past games and does not say what comes next.'
+
+        def verify(source):
+            self.assertEqual(clean(Document(source).root.all('main')[0].text()).count(sentence), 1)
+
+        self.assert_mutation_rejected(verify, self.page, self.page.replace(sentence, sentence + ' ' + sentence))
+
+    def test_index_and_player_tool_link_to_the_team_checker_once(self):
+        def verify(source):
+            links = [a for a in Document(source).root.all('a') if a.attrs.get('href') == TEAM_PATH]
+            self.assertEqual([clean(a.text()) for a in links], ['NFL team points checker'])
+
+        for source in ((SITE / 'nfl-team-scoring/index.html').read_text(), self.player_page):
+            self.assert_mutation_rejected(verify, source, source.replace(f'href="{TEAM_PATH}"', 'href="/"', 1))
 
 
 if __name__ == '__main__':

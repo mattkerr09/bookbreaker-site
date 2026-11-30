@@ -6,7 +6,7 @@ from statistics import median
 
 from content import cell, cta, e, faq, sources, table
 from nfl_2026 import long_date
-from pages import NFL_INDEX, SITE_CHECKED, TEAM_PAGES
+from pages import NFL_INDEX, SITE_CHECKED, TEAM_CHECKER_SLUG, TEAM_PAGES
 from stats import BANDS, NFL_READ, NFL_READ_2026, band, held_up, rate
 
 TEAM_BY_CODE = {team['abbreviation']: team for team in TEAM_PAGES}
@@ -246,6 +246,7 @@ def index_body(reports: dict, now: dict) -> str:
             '<p class="lede">Read every team’s 2025 and 2026 regular-season scores. Each team page gives game logs, '
             'counts and Wilson ranges. The 2025 results also show home and away splits and a check of what followed '
             'similar past rates. The table compares all teams at the same 24-point mark in both seasons.</p>'
+            f'<p>Use the <a href="/{TEAM_CHECKER_SLUG}/">NFL team points checker</a> to count games at a mark you choose.</p>'
             f'<p class="byline">Checked {SITE_CHECKED} · By Matthew Kerr, who makes BookBreaker</p>' + cta() +
             '</section><div class="search-body"><h2>All 32 teams</h2>'
             '<p>Sorted by team name. Use a column button to change the order. The range column sorts by its lower end. '
