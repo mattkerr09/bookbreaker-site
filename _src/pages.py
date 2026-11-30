@@ -72,9 +72,12 @@ DATA_PATHS = [f"{page['slug']}/index.html" for page in DATA_PAGES]
 PLAYER_INDEX = {"slug": "nfl-player-stats", "title": "NFL player stats by game, 2025 and 2026",
                 "description": "NFL player game logs: 2025 passing, rushing and receiving yards, last 10 counts, Wilson ranges, splits, and each player's 2026 games so far.",
                 "checked": PLAYER_2026_CHECKED, "modified": PLAYER_2026_READ}
+PLAYER_RUNS = {"slug": "nfl-player-runs", "title": "NFL player runs at their yardage marks",
+               "description": "See current and longest NFL player runs at each player's own yardage mark across the 2024, 2025 and 2026 regular seasons.",
+               "modified": PLAYER_2026_READ}
 PLAYER_PAGES = with_2026(player_catalog())
 PLAYER_DATA_PAGES = [PLAYER_INDEX, *PLAYER_PAGES]
 PLAYER_PATHS = [f"{page['slug']}/index.html" for page in PLAYER_DATA_PAGES]
 PUBLISHED = ["index.html", "home.js", "pricing/index.html", "privacy/index.html", "support/index.html", "about/index.html", "streak-checker/index.html",
              "streak-checker/nfl.json", "streak-checker/checker.js", "404.html", "llms.txt", "robots.txt", "sitemap.xml", "README.md",
-             *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS]
+             *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS, f"{PLAYER_RUNS['slug']}/index.html"]

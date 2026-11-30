@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from content import cell, cta, e, faq, nfl_credit, table
 from nfl import TEAM_BY_CODE, count_text, interval, team_link
-from pages import PLAYER_INDEX, PLAYER_PAGES
+from pages import PLAYER_INDEX, PLAYER_PAGES, PLAYER_RUNS
 from nfl_2026 import long_date
 from player_data import (PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES, read_2026_rows,
                          read_player_rows, thresholds)
@@ -291,6 +291,7 @@ def player_index_body(reports: dict) -> str:
             '2025 regular season. Read each played game, the last 10 count and its Wilson range. Each player page adds '
             'three yardage marks, home and away splits, a count of later games after similar past rates, and his 2026 '
             'games so far at the same mark.</p>'
+            f'<p>Compare games in a row at each yardage mark in <a href="/{PLAYER_RUNS["slug"]}/">NFL player runs</a>.</p>'
             f'<p class="byline">Checked {PLAYER_INDEX["checked"]} · By Matthew Kerr, who makes BookBreaker</p>' + cta(True) +
             '</section><div class="search-body player-body"><nav class="position-nav" aria-label="Player positions">'
             '<a href="#qb">QB</a><a href="#rb">RB</a><a href="#wr">WR</a><a href="#te">TE</a></nav>' + ''.join(sections) + carry_section(reports) +

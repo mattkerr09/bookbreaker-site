@@ -14,10 +14,11 @@ from pathlib import Path
 from articles import ARTICLE_BODIES
 import checker
 import home_content
+import nfl_runs
 import og
 from content import CLAIMS, FACTS, NFL_LICENSE_LABEL, cell, claim, cta, guide_links, nfl_credit, source_shown, table
-from pages import (DATA_PAGES, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PAGES, PUBLISHED_ISO, SEARCH_PAGES,
-                   SITE_CHECKED, SITE_CHECKED_ISO)
+from pages import (DATA_PAGES, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PAGES, PLAYER_RUNS, PUBLISHED_ISO,
+                   SEARCH_PAGES, SITE_CHECKED, SITE_CHECKED_ISO)
 from nfl import index_body, team_body, team_report
 from nfl_players import player_body, player_index_body, player_reports, team_players
 from player_data import PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES
@@ -108,7 +109,8 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
          index: bool = True, *, ground: str) -> str:
     url = ORIGIN + path
     desktop = ('<p>BookBreaker is a sports statistics app in development for Mac and Windows.</p>'
-               if path == '/does-a-player-streak-hold-up/' or path.startswith('/nfl-player-stats/') else claim("desktop"))
+               if path in ('/does-a-player-streak-hold-up/', f"/{PLAYER_RUNS['slug']}/")
+               or path.startswith('/nfl-player-stats/') else claim("desktop"))
     ld = "".join(f'<script type="application/ld+json">{json.dumps(x)}</script>\n' for x in (jsonld or []))
     robots = "" if index else '<meta name="robots" content="noindex">\n'
     is_home = body_class == "home"
@@ -425,7 +427,7 @@ def robots(origin: str) -> str:
 
 def sitemap(origin: str) -> str:
     dates = {**CORE_MODIFIED, **{f"/{p['slug']}/": p.get("modified", CHECKED_ISO)
-                                for p in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES]}}
+                                for p in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]}}
     entries = "".join(f"<url><loc>{origin}{path}</loc><lastmod>{modified}</lastmod></url>\n"
                       for path, modified in dates.items())
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -499,6 +501,8 @@ The individual player pages use their own logs for the later check. Their mark c
 
 {len(PLAYER_DATA_PAGES)} player stats pages. The [NFL player stats]({ORIGIN}/{PLAYER_INDEX['slug']}/) index lists players by position and links to {len(PLAYER_DATA_PAGES) - 1} game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
 
+[NFL player runs]({ORIGIN}/{PLAYER_RUNS['slug']}/) shows the current and longest runs at each player's own yardage mark.
+
 The [missing page]({ORIGIN}/404.html) links back to the app plan.
 
 ## Guides and answers
@@ -560,25 +564,34 @@ def main() -> None:
         "robots.txt": robots(ORIGIN),
         "sitemap.xml": sitemap(ORIGIN),
     }
-    for config in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES]:
+    for config in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]:
         url = f"{ORIGIN}/{config['slug']}/"
         schema = {"@context": "https://schema.org", "@type": "Article", "headline": config['title'],
                   "description": config['description'], "mainEntityOfPage": url,
                   "author": {"@type": "Person", "name": "Matthew Kerr"},
                   "datePublished": PUBLISHED_ISO, "dateModified": config.get('modified', CHECKED_ISO)}
+        schemas = [schema]
         if config in SEARCH_PAGES:
             body = article(config, x)
         elif config == NFL_INDEX:
             body = index_body(reports, now)
         elif config == PLAYER_INDEX:
             body = player_index_body(players)
+        elif config == PLAYER_RUNS:
+            body = nfl_runs.body(nfl_runs.report(), PLAYER_2026_READ)
+            del schema["datePublished"]
+            schemas.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{ORIGIN}/"},
+                {"@type": "ListItem", "position": 2, "name": "NFL player stats", "item": f"{ORIGIN}/{PLAYER_INDEX['slug']}/"},
+                {"@type": "ListItem", "position": 3, "name": "NFL player runs", "item": url},
+            ]})
         elif config in PLAYER_DATA_PAGES:
             body = player_body(config, players[config['player_id']])
         else:
             code = config['abbreviation']
             body = team_body(config, reports[code], now.get(code, []), team_players(code))
         files[f"{config['slug']}/index.html"] = render(f"/{config['slug']}/", config['title'], config['description'],
-                                                      body, "search", [schema])
+                                                      body, "search", schemas)
     for rel, text in files.items():
         out = SITE / rel
         data = text.encode("utf-8")

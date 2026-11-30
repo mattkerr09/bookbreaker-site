@@ -95,7 +95,8 @@ def body(rows: list[dict], read_date: str) -> str:
     if rows:
         latest_game = f"{e(rows[0]['data_latest'])}, {latest_game}"
     headers = ['Player', 'Last team', 'Stat', 'Mark in yards']
-    return ('<article><section class="hero search-hero"><h1>NFL players on a run</h1>'
+    return ('<article><section class="hero search-hero">'
+            '<h1>NFL players on a run: games in a row at their own yardage mark</h1>'
             '<p class="lede">See who reached his yardage mark in the most games in a row. '
             'A run counts as current only if the player last played in the newest season and '
             f'no more than {CURRENT_DAYS} days before {latest_game}. '

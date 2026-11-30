@@ -103,8 +103,10 @@ class SiteFloorTests(unittest.TestCase):
                 head, = Document(source).root.all('head')
                 meta = {m.attrs.get('property', m.attrs.get('name')): m.attrs.get('content') for m in head.all('meta')}
                 links = {n.attrs['href']: n.attrs for n in head.all('link')}
-                expected_type = 'article' if rel.split('/')[0] in {p['slug'] for p in SEARCH_PAGES} or \
-                    rel.startswith(('nfl-team-scoring/', 'nfl-player-stats/')) else 'website'
+                is_article = (rel.split('/')[0] in {p['slug'] for p in SEARCH_PAGES}
+                              or rel.startswith(('nfl-team-scoring/', 'nfl-player-stats/'))
+                              or rel == 'nfl-player-runs/index.html')
+                expected_type = 'article' if is_article else 'website'
                 self.assertEqual(meta['og:type'], expected_type)
                 self.assertEqual(meta['og:title'], clean(head.all('title')[0].text()))
                 self.assertEqual(meta['og:description'], meta['description'])
@@ -122,6 +124,8 @@ class SiteFloorTests(unittest.TestCase):
                                  (f'content="{bg}"', 'content="#ffffff"', 'theme-color'),
                                  ('sizes="192x192"', 'sizes="512x512"', '192x192 icon link')]:
             self.assert_rejected('index.html', home.replace(good, bad, 1), issue)
+        runs = 'nfl-player-runs/index.html'
+        self.assert_rejected(runs, self.published[runs].replace('content="article"', 'content="website"', 1), 'og:type')
 
     def test_single_home_faq_matches_the_schema_and_links(self):
         home = self.published['index.html']

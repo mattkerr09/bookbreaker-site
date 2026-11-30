@@ -42,7 +42,7 @@ class OriginAndCreditTests(unittest.TestCase):
             build.main()
 
     def test_every_data_page_has_the_credit_in_sources(self):
-        for path in ['index.html', *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS]:
+        for path in ['index.html', *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS, 'nfl-player-runs/index.html']:
             with self.subTest(path=path):
                 source = (self.site / path).read_text()
                 assert_credit(self, source)
@@ -93,6 +93,10 @@ class OriginAndCreditTests(unittest.TestCase):
                             self.assertEqual(schema['mainEntityOfPage'], expected)
                         elif schema['@type'] == 'WebSite':
                             self.assertEqual(schema['url'], expected)
+                        elif schema['@type'] == 'BreadcrumbList':
+                            self.assertEqual(relative, 'nfl-player-runs/index.html')
+                            self.assertEqual([item['item'] for item in schema['itemListElement']],
+                                             [NEW_ORIGIN + '/', NEW_ORIGIN + '/nfl-player-stats/', expected])
                         else:
                             self.assertEqual(relative, 'index.html')
                             self.assertIn(schema['@type'], {'Organization', 'Person', 'FAQPage'})
@@ -103,7 +107,7 @@ class OriginAndCreditTests(unittest.TestCase):
                 self.assertTrue(node[0].text.startswith(NEW_ORIGIN + '/'))
             self.assertIn(f'[Home]({NEW_ORIGIN}/)', llms)
             self.assertIn(f'[Privacy]({NEW_ORIGIN}/privacy/)', llms)
-            for config in [*build.SEARCH_PAGES, build.NFL_INDEX, build.PLAYER_INDEX]:
+            for config in [*build.SEARCH_PAGES, build.NFL_INDEX, build.PLAYER_INDEX, build.PLAYER_RUNS]:
                 self.assertIn(f'({NEW_ORIGIN}/{config["slug"]}/)', llms)
 
 

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import io
+import json
 import sys
 import unittest
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from contextlib import redirect_stdout
 from datetime import date, timedelta
@@ -14,16 +16,22 @@ SOURCE = Path(__file__).resolve().parents[1]
 SITE = SOURCE.parent
 sys.path.insert(0, str(SOURCE))
 
+import build
 import check
 import nfl_runs
 from content import nfl_credit
 from nfl_players import player_reports
 from page_rules import Document, clean
-from pages import PLAYER_INDEX, PLAYER_PAGES
+from pages import PLAYER_INDEX, PLAYER_PAGES, PUBLISHED
 from player_data import PLAYER_2026_READ, read_2026_rows, read_player_rows
 from stats import current_season_scores, rate, season_scores
 
 RECENCY_DATE = date(2026, 1, 29)
+RUNS_URL = '/nfl-player-runs/'
+RUNS_PAGE = SITE / 'nfl-player-runs/index.html'
+INDEX_PAGE = SITE / 'nfl-player-stats/index.html'
+RUNS_HEADING = 'NFL players on a run: games in a row at their own yardage mark'
+PAST_GAMES = 'A run describes past games and does not say what comes next.'
 INTRO_RULE = ('A run counts as current only if the player last played in the newest season and no more than '
               '21 days before {}, the latest played game in the data.')
 METHOD_RULE = ("We counted a run as current only if the player's last game was in the newest season and no more "
@@ -44,6 +52,16 @@ def table_rows(table):
 
 def displayed(rows, limit, field):
     return [row for i, row in enumerate(rows) if i < limit or row[field] == rows[limit - 1][field]]
+
+
+def changed_page(target, before, after):
+    read_text = Path.read_text
+
+    def read(path, *args, **kwargs):
+        source = read_text(path, *args, **kwargs)
+        return source.replace(before, after, 1) if path == target else source
+
+    return patch.object(Path, 'read_text', read)
 
 
 class NFLRunsTests(unittest.TestCase):
@@ -177,7 +195,13 @@ class NFLRunsTests(unittest.TestCase):
         self.assertEqual([(row['slug'], row['n']) for row in rows], [(eight['slug'], 8)])
 
     def test_body_tables_match_report(self):
-        tables = Document(nfl_runs.body(self.rows[::-1], PLAYER_2026_READ)).root.all('table')
+        self.verify_tables(nfl_runs.body(self.rows[::-1], PLAYER_2026_READ))
+
+    def test_published_tables_match_report(self):
+        self.verify_tables(RUNS_PAGE.read_text())
+
+    def verify_tables(self, source):
+        tables = Document(source).root.all('table')
         self.assertEqual(len(tables), 2)
         recent = [row for row in self.rows if row['current'] >= 3]
         longest = sorted((row for row in self.rows if row['longest']), key=lambda row: (-row['longest'], row['name']))
@@ -204,7 +228,78 @@ class NFLRunsTests(unittest.TestCase):
                             str(row['current']), str(row['longest']), f'{row["k"]} of {row["n"]}'
                         ])
                     else:
-                        self.assertEqual(actual_cells[:-1], common + [str(row['longest']), row['start'], row['end']])
+                        status = ('Still going' if row['current'] == row['longest'] and row['latest'] == row['end']
+                                  else f"Ended {row['end']}")
+                        self.assertEqual(actual_cells, common + [str(row['longest']), row['start'], row['end'], status])
+
+    def test_runs_is_published_once(self):
+        self.assertEqual(PUBLISHED.count('nfl-player-runs/index.html'), 1)
+
+    def test_runs_url_has_one_sitemap_entry_with_player_read_date(self):
+        ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+        entries = ET.fromstring((SITE / 'sitemap.xml').read_text()).findall('s:url', ns)
+        dates = [entry.findtext('s:lastmod', namespaces=ns) for entry in entries
+                 if entry.findtext('s:loc', namespaces=ns) == build.ORIGIN + RUNS_URL]
+        self.assertEqual(dates, [PLAYER_2026_READ])
+
+    def test_llms_lists_runs_once(self):
+        source = (SITE / 'llms.txt').read_text()
+        url = build.ORIGIN + RUNS_URL
+        self.assertEqual(source.count(url), 1)
+        self.assertIn(f'[NFL player runs]({url})', source)
+
+    def test_player_links_resolve_to_published_player_pages(self):
+        links = [a.attrs.get('href') for table in Document(RUNS_PAGE.read_text()).root.all('table')
+                 for a in table.all('a')]
+        self.assertTrue(links)
+        player_paths = {f'/{slug}/': f'{slug}/index.html' for slug in self.players}
+        for href in links:
+            self.assertIn(href, player_paths)
+            path = player_paths[href]
+            self.assertIn(path, PUBLISHED)
+            self.assertTrue((SITE / path).is_file(), path)
+
+    def test_player_index_links_to_runs_once_near_the_top(self):
+        doc = Document(INDEX_PAGE.read_text()).root
+        links = [a for a in doc.all('a') if a.attrs.get('href') == RUNS_URL]
+        self.assertEqual(len(links), 1)
+        self.assertIn(links[0], doc.classes('search-hero')[0].all('a'))
+
+    def test_published_title_length(self):
+        titles = Document(RUNS_PAGE.read_text()).root.all('title')
+        self.assertEqual(len(titles), 1)
+        self.assertTrue(0 < len(clean(titles[0].text())) < 60)
+
+    def test_published_description_length(self):
+        descriptions = [m.attrs.get('content', '') for m in Document(RUNS_PAGE.read_text()).root.all('meta')
+                        if m.attrs.get('name') == 'description']
+        self.assertEqual(len(descriptions), 1)
+        self.assertTrue(0 < len(descriptions[0].strip()) < 155)
+
+    def test_published_caveat_appears_once(self):
+        doc = Document(RUNS_PAGE.read_text()).root
+        self.assertEqual(clean(doc.text()).count(PAST_GAMES), 1)
+
+    def test_published_page_uses_the_shared_shell_and_breadcrumb(self):
+        source = RUNS_PAGE.read_text()
+        doc = Document(source).root
+        url = build.ORIGIN + RUNS_URL
+        self.assertEqual([clean(h.text()) for h in doc.all('h1')], [RUNS_HEADING])
+        self.assertEqual([n.attrs['href'] for n in doc.all('link') if n.attrs.get('rel') == 'canonical'], [url])
+        self.assertEqual(source.split('<footer>')[1].split('</footer>')[0],
+                         INDEX_PAGE.read_text().split('<footer>')[1].split('</footer>')[0])
+        scripts = doc.all('script')
+        index_scripts = Document(INDEX_PAGE.read_text()).root.all('script')
+        self.assertEqual([(s.attrs, s.text()) for s in scripts if s.attrs.get('type') != 'application/ld+json'],
+                         [(s.attrs, s.text()) for s in index_scripts if s.attrs.get('type') != 'application/ld+json'])
+        schemas = [json.loads(s.text()) for s in scripts if s.attrs.get('type') == 'application/ld+json']
+        self.assertEqual([s['@type'] for s in schemas], ['Article', 'BreadcrumbList'])
+        self.assertEqual(schemas[0]['dateModified'], PLAYER_2026_READ)
+        self.assertEqual([(item['position'], item['name'], item['item']) for item in schemas[1]['itemListElement']],
+                         [(1, 'Home', build.ORIGIN + '/'),
+                          (2, 'NFL player stats', build.ORIGIN + '/nfl-player-stats/'),
+                          (3, 'NFL player runs', url)])
+        self.assertEqual([t.attrs.get('datetime') for t in doc.all('main')[0].all('time')], [PLAYER_2026_READ])
 
     def test_current_table_rows_meet_rule(self):
         latest_by_player = {}
@@ -274,10 +369,9 @@ class NFLRunsTests(unittest.TestCase):
     def test_body_copy_and_credit(self):
         source = nfl_runs.body(self.rows, PLAYER_2026_READ)
         doc = Document(source).root
-        self.assertEqual([h.text() for h in doc.all('h1')], ['NFL players on a run'])
+        self.assertEqual([h.text() for h in doc.all('h1')], [RUNS_HEADING])
         self.assertIn('How we counted', [h.text() for h in doc.all('h2')])
-        sentence = 'A run describes past games and does not say what comes next.'
-        self.assertEqual(clean(doc.text()).count(sentence), 1)
+        self.assertEqual(clean(doc.text()).count(PAST_GAMES), 1)
         self.assertEqual([t.text() for t in doc.all('time')], [PLAYER_2026_READ])
         self.assertIn(nfl_credit(), source)
         self.assertNotIn('–', source)
@@ -318,6 +412,9 @@ class NFLRunsMutationTests(unittest.TestCase):
         join_games = nfl_runs.join_games
         stale = next(row for row in rows if row['current_note'])
         newest_date = NFLRunsTests.newest_date
+        url = build.ORIGIN + RUNS_URL
+        path = 'nfl-player-runs/index.html'
+        first_mark = f'<td>{rows[0]["mark"]}</td>'
         mutations = [
             ('test_previous_season_run_is_not_current', patch.object(nfl_runs, 'join_games', side_effect=lambda *args:
                 [dict(game, season=2026) for game in join_games(*args)])),
@@ -334,6 +431,21 @@ class NFLRunsMutationTests(unittest.TestCase):
              patch.object(nfl_runs, 'report', side_effect=lambda players: report(players[:1]))),
             ('test_body_tables_match_report', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
                 body(rows, date).replace(f'<td>{rows[-1]["current"]}</td>', '<td>0</td>', 1))),
+            ('test_published_tables_match_report', changed_page(RUNS_PAGE, first_mark, '<td>-1</td>')),
+            ('test_runs_is_published_once', patch.object(sys.modules[__name__], 'PUBLISHED', [*PUBLISHED, path])),
+            ('test_runs_url_has_one_sitemap_entry_with_player_read_date', changed_page(SITE / 'sitemap.xml',
+                f'<loc>{url}</loc><lastmod>{PLAYER_2026_READ}', f'<loc>{url}</loc><lastmod>2026-01-01')),
+            ('test_llms_lists_runs_once', changed_page(SITE / 'llms.txt', url, url + ' ' + url)),
+            ('test_player_links_resolve_to_published_player_pages', changed_page(RUNS_PAGE,
+                f'href="/{rows[0]["slug"]}/"', 'href="/about/"')),
+            ('test_player_index_links_to_runs_once_near_the_top', changed_page(INDEX_PAGE,
+                f'href="{RUNS_URL}"', 'href="/"')),
+            ('test_published_title_length', changed_page(RUNS_PAGE, '<title>', '<title>' + 'x' * 60)),
+            ('test_published_description_length', changed_page(RUNS_PAGE,
+                '<meta name="description" content="', '<meta name="description" content="' + 'x' * 155)),
+            ('test_published_caveat_appears_once', changed_page(RUNS_PAGE, PAST_GAMES, PAST_GAMES * 2)),
+            ('test_published_page_uses_the_shared_shell_and_breadcrumb', changed_page(RUNS_PAGE,
+                '"@type": "BreadcrumbList"', '"@type": "Thing"')),
             ('test_current_table_rows_meet_rule', patch.object(NFLRunsTests, 'rows',
                 [dict(row, current=rows[0]['current'] + 1) if row is stale else row for row in rows])),
             ('test_longest_run_status', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
@@ -347,7 +459,7 @@ class NFLRunsMutationTests(unittest.TestCase):
             ('test_body_keeps_cut_line_ties',
              patch.object(nfl_runs, '_with_ties', side_effect=lambda rows, limit, key: rows[:limit])),
             ('test_body_copy_and_credit', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
-                body(rows, date).replace('A run describes past games and does not say what comes next.', '', 1))),
+                body(rows, date).replace(PAST_GAMES, '', 1))),
             ('test_body_passes_site_checks', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
                 body(rows, date).replace('</article>', '<p>Odds</p></article>', 1))),
         ]

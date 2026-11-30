@@ -67,6 +67,8 @@ The individual player pages use their own logs for the later check. Their mark c
 
 274 player stats pages. The [NFL player stats](https://bookbreaker.bet/nfl-player-stats/) index lists players by position and links to 273 game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
 
+[NFL player runs](https://bookbreaker.bet/nfl-player-runs/) shows the current and longest runs at each player's own yardage mark.
+
 The [missing page](https://bookbreaker.bet/404.html) links back to the app plan.
 
 ## Guides and answers

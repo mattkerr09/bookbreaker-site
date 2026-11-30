@@ -37,6 +37,19 @@ class LaunchBuildTests(unittest.TestCase):
         self.assertEqual((self.out / 'CNAME').read_text(), 'streakgauge.com\n')
         self.assertIn('Sitemap: https://streakgauge.com/sitemap.xml', (self.out / 'robots.txt').read_text())
 
+    def test_player_runs_page_is_built_once(self):
+        target = self.out / 'nfl-player-runs/index.html'
+        canonical = f'<link rel="canonical" href="{launch.NEW_ORIGIN}/nfl-player-runs/">'
+        pages = {p: p.read_text() for p in self.out.rglob('*.html')}
+
+        def verify(sources):
+            matches = [p for p, source in sources.items() for _ in range(source.count(canonical))]
+            self.assertEqual(matches, [target])
+
+        with self.assertRaises(AssertionError):
+            verify({p: source for p, source in pages.items() if p != target})
+        verify(pages)
+
     def test_name_origin_and_analytics_moved(self):
         page = self.out / 'index.html'
         home = page.read_text()
