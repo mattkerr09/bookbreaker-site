@@ -1,7 +1,7 @@
 """Build the Streakgauge site (streakgauge.com) from the same sources, into a folder of its own. Offline.
 
 Usage: python3 _src/launch.py OUTDIR
-It builds with the new origin, renames the brand, swaps the mark and icons, writes CNAME, robots.txt and the IndexNow key
+It builds with the new origin, name, social card, icons and robots.txt, then writes CNAME and the IndexNow key
 file, then gates the result: the usual site gate, no BookBreaker or .bet left anywhere, and every page answering. It does
 not deploy. Launch-day steps are in _launch/README.md.
 """
@@ -39,7 +39,7 @@ BING = re.compile(r'<meta name="msvalidate\.01" content="[^"]*" />\n')
 def rename(text: str) -> str:
     text = text.replace(build.MARK, MARK)
     text = BING.sub('', text)
-    return text.replace('bookbreaker.bet', DOMAIN).replace('BookBreaker', NAME)
+    return text.replace('bookbreaker.bet', DOMAIN).replace(build.BASE_NAME, NAME)
 
 
 def make(out: Path) -> None:
@@ -47,6 +47,7 @@ def make(out: Path) -> None:
         raise SystemExit(f'{out} is not empty; give an empty folder or remove its old build first')
     out.mkdir(parents=True, exist_ok=True)
     with patch.object(build, 'SITE', out), patch.object(build, 'ORIGIN', NEW_ORIGIN), \
+            patch.object(build, 'NAME', NAME), patch.object(build, 'ICON_SOURCE', ASSETS / 'icon-512.png'), \
             contextlib.redirect_stdout(io.StringIO()):
         build.main()
     for path in out.rglob('*'):
@@ -60,7 +61,6 @@ def make(out: Path) -> None:
     key = (ASSETS / 'indexnow-key.txt').read_text().strip()
     (out / f'{key}.txt').write_text(key + '\n')
     (out / 'CNAME').write_text(DOMAIN + '\n')
-    (out / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {NEW_ORIGIN}/sitemap.xml\n')
     (out / 'README.md').write_text(
         f'# {DOMAIN}\n\nThe website for {NAME}, a planned sports statistics app for Mac and Windows. Built by '
         '`_src/launch.py` in the site source repo; edit the sources there, never these files.\n')
@@ -73,7 +73,8 @@ def gate(out: Path) -> list[str]:
     with patch.object(check, 'allowed_hosts', lambda: hosts), \
             patch.object(check, 'SITE', out), patch.object(check, 'PUBLISHED', published), \
             patch.object(check, 'DOMAIN', re.compile(re.escape(DOMAIN), re.I)), \
-            patch.object(check, 'OWN_HOST', DOMAIN), contextlib.redirect_stdout(io.StringIO()) as log:
+            patch.object(check, 'OWN_HOST', DOMAIN), patch.object(check, 'NAME', NAME), \
+            contextlib.redirect_stdout(io.StringIO()) as log:
         if check.main():
             fails += [line[5:] for line in log.getvalue().splitlines() if line.startswith('FAIL ')]
     for path in out.rglob('*'):

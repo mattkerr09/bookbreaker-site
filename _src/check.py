@@ -10,11 +10,18 @@ Why each check exists:
 """
 from __future__ import annotations
 
+import html
+import io
 import json
 import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from PIL import Image
+
+import build
+import og
 
 SITE = Path(__file__).resolve().parents[1]
 from pages import PUBLISHED
@@ -28,10 +35,11 @@ DOMAIN = re.compile(r"bookbreaker\.bet", re.I)
 # Recorded player display names that collide with a banned word. They are names in the data, never the word itself.
 RECORDED_NAMES = re.compile(r"\bDrew Lock\b")
 OWN_HOST = "bookbreaker.bet"
+NAME = build.NAME
 ALLOWED_HOSTS = {"kerrandcompanyholdings.com", "plausible.io", "github.com", "schema.org", "www.sitemaps.org"}
 LEFTOVERS = ["guides", "sportsbooks", "calculators", "go", "promo-codes", "vs", "for", "best", "what-your-record-proves",
              "responsible-gambling", "offers", "how-we-are-paid", "how-it-works", "download", "ask", "ai-assistants",
-             "account-longevity", "releases", "data", "media", "terms", "updater.json", "calc.js", "calc.py", "og.png",
+             "account-longevity", "releases", "data", "media", "terms", "updater.json", "calc.js", "calc.py",
              "_build", "_data", "_drafts"]
 
 
@@ -42,15 +50,98 @@ def allowed_hosts() -> set[str]:
                             and urlsplit(fact["source"]).hostname} - NO_LINK_HOSTS
 
 
+def image_issues(name: str, data: bytes, size: tuple[int, int], max_bytes: int | None = None) -> list[str]:
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format != "PNG" or image.size != size:
+                return [f"{name}: expected a {size[0]}x{size[1]} PNG"]
+            image.verify()
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        return [f"{name}: invalid PNG"]
+    if max_bytes is not None and len(data) >= max_bytes:
+        return [f"{name}: must be under {max_bytes} bytes"]
+    return []
+
+
+def head_issues(source: str, url: str, origin: str, ground: str, page_type: str) -> list[str]:
+    match = re.search(r"<head>(.*?)</head>", source, re.S)
+    if not match:
+        return ["missing head"]
+    head = match[1]
+    titles = [html.unescape(t) for t in re.findall(r"<title>([^<]+)</title>", head)]
+    values = {}
+    for key, value in re.findall(r'<meta (?:name|property)="([^"]+)" content="([^"]*)">', head):
+        values.setdefault(key, []).append(html.unescape(value))
+    expected = {"og:title": titles, "og:description": values.get("description", []), "og:url": [url],
+                "og:type": [page_type], "og:image": [origin + "/og.png"],
+                "og:image:width": [str(og.SIZE[0])], "og:image:height": [str(og.SIZE[1])],
+                "twitter:card": ["summary_large_image"], "theme-color": [ground]}
+    fails = [f"wrong or missing {key}" for key, want in expected.items()
+             if len(want) != 1 or not want[0] or values.get(key) != want]
+    if head.count('<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">') != 1:
+        fails.append("wrong or missing 192x192 icon link")
+    return fails
+
+
+def floor_issues(published: dict[str, str]) -> list[str]:
+    origin = "https://" + OWN_HOST
+    css = SITE / "style.css"
+    if not css.is_file():
+        return ["missing style.css"]
+    ground = og.palette(css)["bg"]
+    fails = []
+    for rel, source in published.items():
+        if rel.endswith(".html"):
+            path = "/" + rel.removesuffix("index.html")
+            page_type = "website" if path in build.CORE_MODIFIED or path == "/404.html" else "article"
+            fails.extend(f"{rel}: {issue}" for issue in head_issues(source, origin + path, origin, ground, page_type))
+            footer = re.search(r"<footer>(.*?)</footer>", source, re.S)
+            if not footer or footer[1].count('<a href="/support/">Support</a>') != 1:
+                fails.append(f"{rel}: missing or repeated support link in footer")
+
+    home = published.get("index.html", "")
+    if (build.home_faq(NAME) + '\n<section class="sec" id="search-pages">') not in home:
+        fails.append("index.html: guide FAQ content or position is wrong")
+    try:
+        schemas = [json.loads(s) for s in re.findall(r'<script type="application/ld\+json">(.*?)</script>', home, re.S)]
+    except ValueError:
+        schemas = []
+    if schemas != build.home_jsonld(origin, NAME):
+        fails.append("index.html: home JSON-LD or FAQ answers are wrong")
+    if build.support(NAME) not in published.get("support/index.html", ""):
+        fails.append("support/index.html: support details are wrong")
+    if published.get("robots.txt") != build.robots(origin):
+        fails.append("robots.txt: crawler groups or sitemap URL are wrong")
+    if published.get("sitemap.xml") != build.sitemap(origin):
+        fails.append("sitemap.xml: page URLs or lastmod dates are wrong")
+
+    llms = published.get("llms.txt", "")
+    lines = [line.strip() for line in llms.splitlines() if line.strip()]
+    if len(llms.encode("utf-8")) < 8000 or len(set(lines)) != len(lines):
+        fails.append("llms.txt: expected at least 8000 bytes and no repeated content lines")
+    if f"[Support]({origin}/support/)" not in llms:
+        fails.append("llms.txt: missing support page")
+
+    for name, size, max_bytes in (("og.png", og.SIZE, og.MAX_BYTES), ("icon-192.png", (192, 192), None)):
+        path = SITE / name
+        if path.is_file():
+            fails.extend(image_issues(name, path.read_bytes(), size, max_bytes))
+        else:
+            fails.append(f"missing {name}")
+    return fails
+
+
 def main() -> int:
     fails: list[str] = []
     hosts = allowed_hosts()
+    published = {}
     for rel in PUBLISHED:
         p = SITE / rel
         if not p.exists():
             fails.append(f"missing {rel}")
             continue
         text = p.read_text()
+        published[rel] = text
         visible = RECORDED_NAMES.sub("", DOMAIN.sub("", re.sub(r"<script[^>]*src=\"[^\"]*\"", "", text)))
         for m in BANNED.finditer(visible):
             line = visible.count("\n", 0, m.start()) + 1
@@ -74,6 +165,7 @@ def main() -> int:
                     fails.append(f"{rel}: outbound link to {host} is not allowed")
             if text.count("https://kerrandcompanyholdings.com/") > 1 + text.count('"url": "https://kerrandcompanyholdings.com/"'):
                 fails.append(f"{rel}: more than one company link (RULES 52)")
+    fails.extend(floor_issues(published))
     for name in LEFTOVERS:
         if (SITE / name).exists():
             fails.append(f"leftover from the old product: {name}")

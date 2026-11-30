@@ -88,7 +88,14 @@ class OriginAndCreditTests(unittest.TestCase):
                                   if n.attrs.get('property') == 'og:url'], [expected])
                 for script in doc.all('script'):
                     if script.attrs.get('type') == 'application/ld+json':
-                        self.assertEqual(json.loads(script.text())['mainEntityOfPage'], expected)
+                        schema = json.loads(script.text())
+                        if schema['@type'] == 'Article':
+                            self.assertEqual(schema['mainEntityOfPage'], expected)
+                        elif schema['@type'] == 'WebSite':
+                            self.assertEqual(schema['url'], expected)
+                        else:
+                            self.assertEqual(relative, 'index.html')
+                            self.assertIn(schema['@type'], {'Organization', 'Person', 'FAQPage'})
             sitemap = (site / 'sitemap.xml').read_text()
             llms = (site / 'llms.txt').read_text()
             self.assertNotIn(build.ORIGIN, sitemap + llms)

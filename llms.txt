@@ -2,28 +2,141 @@
 
 > A planned desktop app for player and team statistics. In development for Mac and Windows.
 
-- Planned price: $39 once, including 12 months of new games. Later new games will be an optional $19 a year.
-- Planned features: game counts, Wilson ranges and a held-up-later check. History will stay on the computer, with no account.
-- No download or launch date yet.
-- Contact: matthew@kerrandcompanyholdings.com
-- Checked: 22 November 2026
+BookBreaker is for reading past games and seeing the counts behind a rate. There is no download or launch date. The examples on this site are built from data for the site. They describe games that were played. They do not say what will happen next or show a working desktop app.
 
-## Pages
-- [Home](https://bookbreaker.bet/): the app plan and a computed team-points example
-- [Price](https://bookbreaker.bet/pricing/): $39 once with 12 months of new games, then an optional $19 a year
-- [Streak checker](https://bookbreaker.bet/streak-checker/): free; 667 NFL quarterbacks, running backs, receivers and tight ends, 2024 to 2026, a yardage number, the last 5 or 10 games, and how similar past runs did next
-- [Privacy](https://bookbreaker.bet/privacy/)
+## The app plan
+
+- BookBreaker will put a game count and a range beside every trend.
+- BookBreaker will offer last 5, last 10, last 20 and season views, with home or away and opponent filters.
+- BookBreaker will show how often similar past trends reached the number in later games, with a count and a Wilson range.
+- BookBreaker will need no account and will keep your history on your computer.
+- BookBreaker will work offline with the last stats file it has.
+- BookBreaker will cover player and team statistics for the NBA, NFL, MLB and NHL.
+
+## Planned price
+
+BookBreaker will cost $39 once, with 12 months of new games included. After that, new games will be an optional $19 a year.
+
+Without the yearly update, BookBreaker will keep every stat and tool it already has. New games will stop arriving.
+
+## Free on the site today
+
+The free [Streak checker](https://bookbreaker.bet/streak-checker/) runs in your browser. It holds 667 NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from 2024 to 2026.
+
+Choose a player, a yardage number and the last 5 or 10 games. The checker counts how often he reached the number, gives a Wilson range, and counts what came after similar runs in his own past games. It uses passing yards for quarterbacks, rushing yards for running backs and receiving yards for wide receivers and tight ends, based on the latest recorded position.
+
+The page loads the data and does the counting in the browser. It does not send what you type. The player pages show game logs and counts at a fixed mark without JavaScript.
+
+## How the counts and ranges work
+
+Write down the player or team, the stat, the number and the window before counting. A result equal to the number counts as a reach. Missed games add no row and no zero. The denominator is every played game in that window, including games below the number.
+
+Divide the reaches by the game count to find the observed share. Keep the raw count beside the rounded rate. If you filter by home or away, count again using only the games that pass the filter. If a player has played fewer games than the chosen window, show the games actually available.
+
+For example, the site counts Detroit team points at or above 24 in the 2025 regular season. The last 10 played games give 7 of 10, with a Wilson range of 40% to 89%. The full season gives 12 of 17, with a range of 47% to 87%. Both windows use the same rule.
+
+The Wilson range uses the count and the number of games to estimate how far the underlying rate might be from the observed share. Start with the share. The Wilson calculation adjusts its centre and works out how far to go on each side. The site rounds those two ends to whole percentages after the calculation.
+
+Fewer games leave a wider range for the same observed share. Even a full season can mix different opponents, roles and conditions. The range assumes separate games with a steady underlying rate. It shows sampling doubt under that model. It gives no promise about the next game.
+
+## How the later check works
+
+- The five rate bands are under 40%, 40 to 59%, 60 to 69%, 70 to 79%, and 80% and over.
+- Walk through games in date order across this season and the previous one. After each game, use the window ending at that game. A rate in the current band makes a spot. Games after the spot cannot choose it.
+- After a spot, count threshold reaches in the next 5 games the subject played. The next spot for that band cannot start until those games have passed. Within that calculation, each later game counts once.
+- Pool the later games as x of y, with a Wilson 95% range. The end of a season may leave fewer than 5 games after a spot. Under 15 later games, show “too few past spots to tell” and no score.
+
+The earlier rate puts the past spot in a band. The outcome counts games that reached the number after that spot, even if the later rate falls in a different band. The team study pools reaches and games across teams. A game can appear under more than one band because the bands are checked separately.
+
+The individual player pages use their own logs for the later check. Their mark comes from the full 2025 season. That makes the results a description of stored games. The pooled player study sets its number from the earlier season, then checks similar runs in the following season. Read each study's counts and rules on its own.
+
+## Page families
+
+5 main pages:
+
+- [Home](https://bookbreaker.bet/) shows the app plan, a team-points example and questions covered by the guides.
+- [Price](https://bookbreaker.bet/pricing/) gives the planned licence, optional updates and totals with and without those updates.
+- Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
+- [Privacy](https://bookbreaker.bet/privacy/) covers the site's visit counts and the app's planned account and privacy details.
+- [Support](https://bookbreaker.bet/support/) gives the email address and what to include when asking for help.
+
+10 guide pages answer the questions below with examples, methods or dated comparisons.
+
+33 team scoring pages. The [NFL team scoring](https://bookbreaker.bet/nfl-team-scoring/) index compares teams using the same points mark. Its 32 team pages give the season game logs, threshold cards, scores by game, splits and a later-games check for each team.
+
+274 player stats pages. The [NFL player stats](https://bookbreaker.bet/nfl-player-stats/) index lists players by position and links to 273 game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
+
+The [missing page](https://bookbreaker.bet/404.html) links back to the app plan.
 
 ## Guides and answers
-- [What should an NBA player stats app show?](https://bookbreaker.bet/nba-player-stats-app/): Game counts, ranges, filters and dated rival prices.
-- [Where can I read free NBA player game logs?](https://bookbreaker.bet/free-nba-player-game-logs/): The free league route and a way to read ten games by hand.
-- [Can I pay once for a sports stats app?](https://bookbreaker.bet/pay-once-sports-stats-app/): Licence costs and optional data updates over three years.
-- [Looking for a Linemate alternative for stats?](https://bookbreaker.bet/linemate-alternative/): Phone use and dated Linemate reads beside a desktop plan.
-- [How often did a player clear a number?](https://bookbreaker.bet/how-often-did-a-player-clear-a-number/): A Detroit team-points example of counting games at a threshold.
-- [Is a 10-game trend reliable?](https://bookbreaker.bet/is-a-10-game-trend-reliable/): Wilson ranges explain what a short run of games can tell you.
-- [Did the trend hold up in later games?](https://bookbreaker.bet/did-the-trend-hold-up/): A reproducible later-games study on one NFL season of team points.
-- [Does a player's streak hold up in the next games?](https://bookbreaker.bet/does-a-player-streak-hold-up/): Player yards shown versus later, with numbers fixed from 2024.
-- [Is there an NFL and NBA player stats tool for Windows?](https://bookbreaker.bet/nfl-nba-player-stats-on-windows/): League game logs, a spreadsheet count and a planned desktop app.
-- [Is there a sports stats app with no account?](https://bookbreaker.bet/sports-stats-app-no-account/): What no account means, what a local app still sends, and how to check.
-- [NFL team scoring](https://bookbreaker.bet/nfl-team-scoring/): 2025 regular-season team scores, counts and ranges
-- [NFL player stats](https://bookbreaker.bet/nfl-player-stats/): 2025 player game logs, last-10 counts, ranges, later checks and 2026 games so far
+
+### [What should an NBA player stats app show?](https://bookbreaker.bet/nba-player-stats-app/)
+
+Start with the game count behind each rate. Then look for a range, recent games beside the season, and filters for home or away and opponent. A single percentage leaves too much out. Choose the device and payment plan that fit how you read stats, after checking what is available today.
+
+Game counts, ranges, filters and dated rival prices.
+
+### [Where can I read free NBA player game logs?](https://bookbreaker.bet/free-nba-player-game-logs/)
+
+Use the league’s own player game-log page first. You can read the played games, choose a stat and count the rows yourself. For a last 10 view, take the newest 10 games the player actually played. Keep the dates and your chosen number beside the count so you can check the result again.
+
+The free league route and a way to read ten games by hand.
+
+### [Can I pay once for a sports stats app?](https://bookbreaker.bet/pay-once-sports-stats-app/)
+
+Separate the app licence from the cost of fresh games. Paying once can mean keeping the software, while new data still has a yearly fee. Compare both totals over the time you expect to use it. Also check what you can still open if you stop paying for updates, before choosing a plan.
+
+Licence costs and optional data updates over three years.
+
+### [Looking for a Linemate alternative for stats?](https://bookbreaker.bet/linemate-alternative/)
+
+Begin with how you want to read your stats: on a phone or at a computer. Then compare the payment plan and the evidence beside each trend. A different app is useful when it fits that job. A desktop plan still in development cannot replace something you need to use on your phone today.
+
+Phone use and dated Linemate reads beside a desktop plan.
+
+### [How often did a player clear a number?](https://bookbreaker.bet/how-often-did-a-player-clear-a-number/)
+
+Choose the number before you count. Mark each played game that reached it, including a game equal to the number. Count those marks as k, and all the played games in your window as n. Read the result as k of n. Keep a season count beside a recent count so the window stays clear.
+
+A Detroit team-points example of counting games at a threshold.
+
+### [Is a 10-game trend reliable?](https://bookbreaker.bet/is-a-10-game-trend-reliable/)
+
+Ten games can describe what just happened, but leave a wide range for the underlying rate. Five games leave even more doubt. Twenty can narrow the range without settling what happens next. Read the count, the range and the game context together. None of them promises that a recent trend will continue.
+
+Wilson ranges explain what a short run of games can tell you.
+
+### [Did the trend hold up in later games?](https://bookbreaker.bet/did-the-trend-hold-up/)
+
+To check a trend later, freeze what you knew when you spotted it. Find past points in time with a similar rate, then count what happened in the following games. Keep those later games out of the spot choice. Show the pooled count and its range, and withhold a score when there are too few games.
+
+A reproducible later-games study on one NFL season of team points.
+
+### [Does a player's streak hold up in the next games?](https://bookbreaker.bet/does-a-player-streak-hold-up/)
+
+In this NFL player study, spots showing an 80% or higher last-5 rate averaged 82% in those past games. The later rate was 56%: 482 of 860 games, with a Wilson 95% range of 53% to 59%. The past count was right. It described those games, without settling what came next.
+
+Player yards shown versus later, with numbers fixed from 2024.
+
+### [Is there an NFL and NBA player stats tool for Windows?](https://bookbreaker.bet/nfl-nba-player-stats-on-windows/)
+
+Yes, through a web browser today. The NFL and NBA both publish player game logs that open in a browser on a Windows PC. For NFL numbers you can also load the free nflverse weekly file into a spreadsheet and count games yourself. BookBreaker is a planned Mac and Windows app, still in development, with no download yet.
+
+League game logs, a spreadsheet count and a planned desktop app.
+
+### [Is there a sports stats app with no account?](https://bookbreaker.bet/sports-stats-app-no-account/)
+
+Not from this site yet. BookBreaker is planned with no account and with your history kept on your computer, but it is still in development, with no download. For any app that says it needs no account, look for a sign-in screen, read its privacy page, and open it with the internet switched off.
+
+What no account means, what a local app still sends, and how to check.
+
+## Data sources and credit
+
+- Team scores, dates and opponents come from the nflverse schedules file, `games.csv`. Read 2026-10-22 for the earlier seasons and 2026-11-24 for the current season.
+- NFL player yards come from the nflverse weekly player statistics files: `stats_player_week_2024.csv, stats_player_week_2025.csv, stats_player_week_2026.csv`. The earlier files were read 2026-11-21. The current file was read 2026-11-24.
+- NFL data: nflverse, licensed CC BY 4.0. Counts and ranges computed by BookBreaker. The team, player and checker pages link to their data and the licence.
+- The guide to free NBA player game logs points readers to the league's own game-log route. The Windows guide explains the NBA and NFL league routes.
+
+Contact: matthew@kerrandcompanyholdings.com
+
+Checked: 22 November 2026

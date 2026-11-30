@@ -107,9 +107,9 @@ They never request the live old or new host. No network was used to prepare this
 
 ## The Streakgauge site (built, not deployed)
 
-`_src/launch.py OUTDIR` builds streakgauge.com from these same sources: every page at the same path, the name Streakgauge,
-the gauge mark and icons in `_launch/streakgauge-assets/` (drawn by `make_icons.py`), CNAME, robots.txt and a new IndexNow
-key file. Its gate fails on any page that still says BookBreaker or .bet, on the usual site gate and on missing icons.
+`_src/launch.py OUTDIR` builds streakgauge.com from these same sources. It uses the Streakgauge name on the pages and social
+card, the gauge mark and icons from `_launch/streakgauge-assets/`, and its own origin in robots.txt. It also writes CNAME
+and the IndexNow key file. Its gate checks the new site for the old name and domain, as well as the usual site rules.
 `_launch/build-streakgauge.sh` rebuilds the local copy at ~/streakgauge-site (a git repo with no remote yet).
 
 Launch-day order (WIN-PLAN section 8):

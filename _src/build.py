@@ -8,25 +8,37 @@ from __future__ import annotations
 
 import html
 import json
+from functools import partial
 from pathlib import Path
 
 from articles import ARTICLE_BODIES
 import checker
-from player_data import PLAYER_2026_READ
-from content import cell, claim, cta, guide_links, nfl_credit, table
+import og
+from content import CLAIMS, FACTS, NFL_LICENSE_LABEL, cell, claim, cta, guide_links, nfl_credit, table
 from pages import (DATA_PAGES, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PUBLISHED_ISO, SEARCH_PAGES, SITE_CHECKED,
                    SITE_CHECKED_ISO)
 from nfl import index_body, team_body, team_report
 from nfl_players import player_body, player_index_body, player_reports, team_players
-from stats import NFL_FILE, NFL_READ, NFL_SOURCE, example, season_scores, wilson
+from player_data import PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES
+from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, example, season_scores
 
 SITE = Path(__file__).resolve().parents[1]
+CSS = SITE / "style.css"
+ICON_SOURCE = SITE / "icon-512.png"
+BASE_NAME = "BookBreaker"
+NAME = BASE_NAME
 ORIGIN = "https://bookbreaker.bet"
 CHECKED, CHECKED_ISO = SITE_CHECKED, SITE_CHECKED_ISO
 # No public date until the bake-off passes (Saban's card, 2026-11-20: the queue puts BookBreaker at wave 6, and Matthew
 # said it "runs only its free data trial and bake-off until it shows a plan that can win"). A date we might miss is a claim.
 LAUNCH = None
 EMAIL = "matthew@kerrandcompanyholdings.com"
+COMPANY_URL = "https://kerrandcompanyholdings.com/"
+CRAWLERS = ("*", "Googlebot", "Bingbot", "Applebot", "GPTBot", "OAI-SearchBot", "ChatGPT-User",
+            "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot")
+# Dates are for changes to each page's own content.
+CORE_MODIFIED = {"/": "2026-11-30", "/pricing/": CHECKED_ISO, "/privacy/": CHECKED_ISO,
+                 f"/{checker.SLUG}/": PLAYER_2026_READ, "/support/": "2026-11-30"}
 
 
 def e(s: str) -> str:
@@ -85,7 +97,7 @@ REVEAL = """<script>
 
 
 def page(path: str, title: str, description: str, body: str, body_class: str = "", jsonld: list | None = None,
-         index: bool = True) -> str:
+         index: bool = True, *, ground: str) -> str:
     url = ORIGIN + path
     desktop = ('<p>BookBreaker is a sports statistics app in development for Mac and Windows.</p>'
                if path == '/does-a-player-streak-hold-up/' or path.startswith('/nfl-player-stats/') else claim("desktop"))
@@ -101,13 +113,18 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 <meta name="description" content="{e(description)}">
 <link rel="canonical" href="{e(url)}">
 <meta property="og:type" content="{'article' if any(x.get('@type') == 'Article' for x in (jsonld or [])) else 'website'}">
-<meta property="og:site_name" content="BookBreaker">
+<meta property="og:site_name" content="{e(NAME)}">
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(description)}">
 <meta property="og:url" content="{e(url)}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{e(ORIGIN)}/og.png">
+<meta property="og:image:width" content="{og.SIZE[0]}">
+<meta property="og:image:height" content="{og.SIZE[1]}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="{ground}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -132,6 +149,7 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 <p><a href="/pricing/">Price</a></p>
 <p><a href="/streak-checker/">Streak checker</a></p>
 <p><a href="/privacy/">Privacy</a></p>
+<p><a href="/support/">Support</a></p>
 </div>
 <div>
 <p class="foot-head">Guides</p>
@@ -139,7 +157,7 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 </div>
 <div>
 <p class="foot-head">Company</p>
-<p><a href="https://kerrandcompanyholdings.com/">Made by Kerr &amp; Company</a></p>
+<p><a href="{COMPANY_URL}">Made by Kerr &amp; Company</a></p>
 </div>
 </div>
 <p class="foot-fine">Not affiliated with the NBA, NFL, MLB or NHL, or with any team. Names and statistics only. Checked
@@ -150,6 +168,31 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 </html>
 """
 
+def guide_faq_entries(name: str) -> list[tuple[str, str, str, str]]:
+    return [(p["title"].replace(BASE_NAME, name), p["answer"].replace(BASE_NAME, name),
+             p["slug"], p.get("link_title", p["title"]).replace(BASE_NAME, name)) for p in SEARCH_PAGES]
+
+
+def home_faq(name: str) -> str:
+    questions = "\n".join(
+        f'<details><summary>{e(title)}</summary><p>{e(answer)}</p>'
+        f'<p><a href="/{slug}/">{e(link_title)}</a></p></details>'
+        for title, answer, slug, link_title in guide_faq_entries(name)
+    )
+    return ('<section class="sec" id="search-faq"><div class="sec-head"><h2>Questions about sports stats</h2></div>\n'
+            f'<div class="faq">\n{questions}\n</div>\n</section>')
+
+
+def home_jsonld(origin: str, name: str) -> list[dict]:
+    company = {"@type": "Organization", "name": "Kerr & Company", "url": COMPANY_URL}
+    questions = [{"@type": "Question", "name": title, "acceptedAnswer": {"@type": "Answer", "text": answer}}
+                 for title, answer, _, _ in guide_faq_entries(name)]
+    return [{"@context": "https://schema.org", **item} for item in [
+        company,
+        {"@type": "WebSite", "name": name, "url": origin + "/"},
+        {"@type": "Person", "name": "Matthew Kerr", "worksFor": company},
+        {"@type": "FAQPage", "mainEntity": questions},
+    ]]
 
 
 def home(x: dict) -> str:
@@ -205,6 +248,7 @@ with the rest of the season. It is not the held-up-later method.</p>
 <details><summary>Who makes it?</summary><p>Matthew Kerr, a solo software maker in Grand Rapids, Michigan, through Kerr &amp; Company. Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</p></details>
 </div>
 </section>
+{home_faq(NAME)}
 <section class="sec" id="search-pages"><div class="sec-head"><h2>Guides</h2>
 <p>Start with the question you came to answer.</p></div>{guide_links(cards=True)}</section>
 <section class="sources"><h2>Sources</h2><ul>{nfl_credit()}</ul></section>
@@ -264,28 +308,111 @@ def not_found() -> str:
 </article>"""
 
 
-def llms(x: dict) -> str:
-    CHECKER_PLAYERS = len(checker.checker_data()["players"])
-    return f"""# BookBreaker
+def support(name: str) -> str:
+    return f"""<article class="prose-page">
+<h1>Support</h1>
+<p>Email <a href="mailto:{EMAIL}">{EMAIL}</a> for help with the site.</p>
+<p>Tell us which page or tool you used, what you typed, and which computer and browser you use.</p>
+<p>{name} is still in development. There is nothing to download or activate.</p>
+</article>"""
+
+
+def robots(origin: str) -> str:
+    groups = "".join(f"User-agent: {bot}\nAllow: /\n\n" for bot in CRAWLERS)
+    return groups + f"Sitemap: {origin}/sitemap.xml\n"
+
+
+def sitemap(origin: str) -> str:
+    dates = {**CORE_MODIFIED, **{f"/{p['slug']}/": p.get("modified", CHECKED_ISO)
+                                for p in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES]}}
+    entries = "".join(f"<url><loc>{origin}{path}</loc><lastmod>{modified}</lastmod></url>\n"
+                      for path, modified in dates.items())
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + entries + "</urlset>\n")
+
+
+def llms(x: dict, checker_players: int) -> str:
+    plans = "\n".join(f"- {CLAIMS[key]['text']}" for key in ("counts", "filters", "held", "local", "offline", "leagues"))
+    method = "\n".join(f"- {FACTS['method-' + key]['text']}" for key in ("bands", "spots", "horizon", "pool"))
+    guides = "\n".join(f"### [{p['title']}]({ORIGIN}/{p['slug']}/)\n\n{p['answer']}\n\n{p['note']}\n"
+                       for p in SEARCH_PAGES)
+    weekly_files = ", ".join(url.rsplit("/", 1)[-1] for url in (*PLAYER_SOURCES, PLAYER_2026_SOURCE))
+    return f"""# {NAME}
 
 > A planned desktop app for player and team statistics. In development for Mac and Windows.
 
-- Planned price: $39 once, including 12 months of new games. Later new games will be an optional $19 a year.
-- Planned features: game counts, Wilson ranges and a held-up-later check. History will stay on the computer, with no account.
-- No download or launch date yet.
-- Contact: {EMAIL}
-- Checked: {CHECKED}
+{NAME} is for reading past games and seeing the counts behind a rate. There is no download or launch date. The examples on this site are built from data for the site. They describe games that were played. They do not say what will happen next or show a working desktop app.
 
-## Pages
-- [Home]({ORIGIN}/): the app plan and a computed team-points example
-- [Price]({ORIGIN}/pricing/): $39 once with 12 months of new games, then an optional $19 a year
-- [Streak checker]({ORIGIN}/streak-checker/): free; {CHECKER_PLAYERS} NFL quarterbacks, running backs, receivers and tight ends, 2024 to 2026, a yardage number, the last 5 or 10 games, and how similar past runs did next
-- [Privacy]({ORIGIN}/privacy/)
+## The app plan
+
+{plans}
+
+## Planned price
+
+{CLAIMS['price']['text']}
+
+{CLAIMS['keep']['text']}
+
+## Free on the site today
+
+The free [Streak checker]({ORIGIN}/{checker.SLUG}/) runs in your browser. It holds {checker_players} NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from {checker.SEASONS[0]} to {checker.SEASONS[-1]}.
+
+Choose a player, a yardage number and the last {checker.WINDOWS[0]} or {checker.WINDOWS[1]} games. The checker counts how often he reached the number, gives a Wilson range, and counts what came after similar runs in his own past games. It uses passing yards for quarterbacks, rushing yards for running backs and receiving yards for wide receivers and tight ends, based on the latest recorded position.
+
+The page loads the data and does the counting in the browser. It does not send what you type. The player pages show game logs and counts at a fixed mark without JavaScript.
+
+## How the counts and ranges work
+
+Write down the player or team, the stat, the number and the window before counting. A result equal to the number counts as a reach. Missed games add no row and no zero. The denominator is every played game in that window, including games below the number.
+
+Divide the reaches by the game count to find the observed share. Keep the raw count beside the rounded rate. If you filter by home or away, count again using only the games that pass the filter. If a player has played fewer games than the chosen window, show the games actually available.
+
+For example, the site counts {x['team']} team points at or above {x['line']} in the {x['season']} regular season. The last {x['last_n']} played games give {x['last_k']} of {x['last_n']}, with a Wilson range of {x['last_lo']}% to {x['last_hi']}%. The full season gives {x['k']} of {x['n']}, with a range of {x['lo']}% to {x['hi']}%. Both windows use the same rule.
+
+The Wilson range uses the count and the number of games to estimate how far the underlying rate might be from the observed share. Start with the share. The Wilson calculation adjusts its centre and works out how far to go on each side. The site rounds those two ends to whole percentages after the calculation.
+
+Fewer games leave a wider range for the same observed share. Even a full season can mix different opponents, roles and conditions. The range assumes separate games with a steady underlying rate. It shows sampling doubt under that model. It gives no promise about the next game.
+
+## How the later check works
+
+{method}
+
+The earlier rate puts the past spot in a band. The outcome counts games that reached the number after that spot, even if the later rate falls in a different band. The team study pools reaches and games across teams. A game can appear under more than one band because the bands are checked separately.
+
+The individual player pages use their own logs for the later check. Their mark comes from the full {x['season']} season. That makes the results a description of stored games. The pooled player study sets its number from the earlier season, then checks similar runs in the following season. Read each study's counts and rules on its own.
+
+## Page families
+
+{len(CORE_MODIFIED)} main pages:
+
+- [Home]({ORIGIN}/) shows the app plan, a team-points example and questions covered by the guides.
+- [Price]({ORIGIN}/pricing/) gives the planned licence, optional updates and totals with and without those updates.
+- Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
+- [Privacy]({ORIGIN}/privacy/) covers the site's visit counts and the app's planned account and privacy details.
+- [Support]({ORIGIN}/support/) gives the email address and what to include when asking for help.
+
+{len(SEARCH_PAGES)} guide pages answer the questions below with examples, methods or dated comparisons.
+
+{len(DATA_PAGES)} team scoring pages. The [NFL team scoring]({ORIGIN}/{NFL_INDEX['slug']}/) index compares teams using the same points mark. Its {len(DATA_PAGES) - 1} team pages give the season game logs, threshold cards, scores by game, splits and a later-games check for each team.
+
+{len(PLAYER_DATA_PAGES)} player stats pages. The [NFL player stats]({ORIGIN}/{PLAYER_INDEX['slug']}/) index lists players by position and links to {len(PLAYER_DATA_PAGES) - 1} game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
+
+The [missing page]({ORIGIN}/404.html) links back to the app plan.
 
 ## Guides and answers
-""" + "".join(f"- [{p['title']}]({ORIGIN}/{p['slug']}/): {p['note']}\n" for p in SEARCH_PAGES) + (
-        f"- [NFL team scoring]({ORIGIN}/{NFL_INDEX['slug']}/): 2025 regular-season team scores, counts and ranges\n"
-        f"- [NFL player stats]({ORIGIN}/{PLAYER_INDEX['slug']}/): 2025 player game logs, last-10 counts, ranges, later checks and 2026 games so far\n")
+
+{guides}
+## Data sources and credit
+
+- Team scores, dates and opponents come from the nflverse schedules file, `{NFL_SOURCE.rsplit('/', 1)[-1]}`. Read {NFL_READ} for the earlier seasons and {NFL_READ_2026} for the current season.
+- NFL player yards come from the nflverse weekly player statistics files: `{weekly_files}`. The earlier files were read {PLAYER_READ}. The current file was read {PLAYER_2026_READ}.
+- NFL data: nflverse, licensed {NFL_LICENSE_LABEL}. Counts and ranges computed by {NAME}. The team, player and checker pages link to their data and the licence.
+- The guide to free NBA player game logs points readers to the league's own game-log route. The Windows guide explains the NBA and NFL league routes.
+
+Contact: {EMAIL}
+
+Checked: {CHECKED}
+"""
 
 
 def article(config: dict, x: dict) -> str:
@@ -298,32 +425,32 @@ def article(config: dict, x: dict) -> str:
 
 def main() -> None:
     x = example()
+    colours = og.palette(CSS)
+    render = partial(page, ground=colours["bg"])
     current, previous = season_scores(), season_scores(season=2024)
     reports = {team: team_report(games, previous[team]) for team, games in current.items()}
     players = player_reports()
+    checker_data = checker.checker_data()
+    checker_players = len(checker_data["players"])
     files = {
-        "index.html": page("/", "BookBreaker: sports stats with the game count behind every trend",
-                           "BookBreaker is in development for Mac and Windows. Planned player and team stats with game counts, ranges and a later-games check.",
-                           home(x), "home"),
-        "pricing/index.html": page("/pricing/", "BookBreaker price: $39 once, then optional $19 a year",
-                                   "BookBreaker's planned price: $39 once with 12 months of new games, then an optional "
-                                   "$19 a year. In development; no checkout yet.", pricing()),
-        f"{checker.SLUG}/index.html": page(f"/{checker.SLUG}/", checker.TITLE, checker.DESCRIPTION,
-                                            checker.checker_body(), "search"),
-        f"{checker.SLUG}/nfl.json": json.dumps(checker.checker_data(), separators=(",", ":")),
+        "index.html": render("/", "BookBreaker: sports stats with the game count behind every trend",
+                             "BookBreaker is in development for Mac and Windows. Planned player and team stats with game counts, ranges and a later-games check.",
+                             home(x), "home", home_jsonld(ORIGIN, NAME)),
+        "pricing/index.html": render("/pricing/", "BookBreaker price: $39 once, then optional $19 a year",
+                                     "BookBreaker's planned price: $39 once with 12 months of new games, then an optional "
+                                     "$19 a year. In development; no checkout yet.", pricing()),
+        f"{checker.SLUG}/index.html": render(f"/{checker.SLUG}/", checker.TITLE, checker.DESCRIPTION,
+                                            checker.checker_body(checker_players), "search"),
+        f"{checker.SLUG}/nfl.json": json.dumps(checker_data, separators=(",", ":")),
         f"{checker.SLUG}/checker.js": checker.SCRIPT,
-        "privacy/index.html": page("/privacy/", "Privacy: BookBreaker",
-                                   "What bookbreaker.bet counts and the planned app privacy details.", privacy()),
-        "404.html": page("/404.html", "Page not found: BookBreaker",
-                         "BookBreaker is in development.", not_found(), index=False),
-        "llms.txt": llms(x),
-        "sitemap.xml": ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                        + "".join(f"<url><loc>{ORIGIN}{p}</loc><lastmod>{modified}</lastmod></url>\n"
-                                  for p, modified in (("/", CHECKED_ISO), ("/pricing/", CHECKED_ISO), ("/privacy/", CHECKED_ISO),
-                                                      (f"/{checker.SLUG}/", PLAYER_2026_READ),
-                                                      *((f"/{item['slug']}/", item.get('modified', CHECKED_ISO))
-                                                        for item in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES])))
-                        + "</urlset>\n"),
+        "privacy/index.html": render("/privacy/", "Privacy: BookBreaker",
+                                     "What bookbreaker.bet counts and the planned app privacy details.", privacy()),
+        "support/index.html": render("/support/", f"Support: {NAME}", f"How to get help with {NAME}.", support(NAME)),
+        "404.html": render("/404.html", "Page not found: BookBreaker",
+                           "BookBreaker is in development.", not_found(), index=False),
+        "llms.txt": llms(x, checker_players),
+        "robots.txt": robots(ORIGIN),
+        "sitemap.xml": sitemap(ORIGIN),
     }
     for config in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES]:
         url = f"{ORIGIN}/{config['slug']}/"
@@ -341,13 +468,15 @@ def main() -> None:
             body = player_body(config, players[config['player_id']])
         else:
             body = team_body(config, reports[config['abbreviation']], team_players(config['abbreviation']))
-        files[f"{config['slug']}/index.html"] = page(f"/{config['slug']}/", config['title'], config['description'],
-                                                  body, "search", [schema])
+        files[f"{config['slug']}/index.html"] = render(f"/{config['slug']}/", config['title'], config['description'],
+                                                      body, "search", [schema])
     for rel, text in files.items():
         out = SITE / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text)
-    print(f"built {len(files)} files; example {x['team']} {x['k']}/{x['n']} at {x['line']}+")
+    og.draw_card(SITE / "og.png", NAME, colours)
+    og.draw_icon(ICON_SOURCE, SITE / "icon-192.png")
+    print(f"built {len(files) + 2} files; example {x['team']} {x['k']}/{x['n']} at {x['line']}+")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 The website for BookBreaker, a planned sports statistics app for Mac and Windows. It is in development, with no download or launch date.
 
-- Build: `python3 _src/build.py` writes index.html, privacy/, 404.html, the ten search pages, the 33 NFL scoring pages, the 274 NFL player pages, llms.txt and sitemap.xml. It does not write robots.txt.
+- Build with `python3 _src/build.py`. It writes the site pages, including support, plus llms.txt, sitemap.xml, robots.txt, og.png and icon-192.png.
 - Gate: `python3 _src/check.py` must print SITE GREEN (exit 0) before any commit. It fails on the banned words listed in it, on outbound
   links outside the allowed list, and on anything left from the old product.
 - Deploy: GitHub Pages from `main`, with CNAME bookbreaker.bet. A push is live only when Pages reports the build for that
@@ -28,7 +28,7 @@ The page inventory is `_src/pages.py`. The generator, checker and tests use it.
 - `/sports-stats-app-no-account/`: what no account means, what a local app still sends, and three checks for any app.
 - `/nfl-team-scoring/`: a sortable comparison of all 32 teams, linked to each team's 2025 game log.
 
-Still coming: every app feature in `_src/data/claims.json`, the desktop app itself, player logs in the app and a real app screen. An OG image is also still coming. The page metadata does not point to an image that does not exist.
+Still coming are the desktop app, the features in `_src/data/claims.json`, player logs in the app and a real app screen. The social card uses a worked example. Pillow draws it with the site's palette and Geist font.
 
 Facts live in `_src/data/facts.json`. Rival facts use the exact source URLs and read times from the supplied dated local notes. The named rivals are Linemate, PropsMadness and Dimers Pro. League URL patterns are code text from PLAN-FIXES.md, section 2, with the browser test date. Replace the player placeholders when using them.
 
@@ -62,7 +62,7 @@ Each 2025 spot uses the five or ten played games ending there, including late 20
 
 `_src/player_article.py` builds both tables and one SVG from those results. The new tests check the frozen output, allowlisted reading, 2024-only thresholds, prefix selection, no overlap, partial horizons, no exposed player IDs, table and chart numbers, metadata, links and similarity against every page. Each new check rejects a deliberately broken input and restores it in memory. CSS tests reject old product words, sizes below 12 pixels and text palette contrast below 4.5:1. The new page uses present development wording, including its shared call to action and footer, to avoid future-result language.
 
-Run `python3 -m unittest discover -s _src/tests -v`. This runs the build and checker as subprocesses, checks the pages and registries, and breaks rules in memory to verify that the tests reject them. It uses Python 3.9 and the standard library, with no network or packages.
+Run `python3 -m unittest discover -s _src/tests -v`. This runs the build and checker as subprocesses, checks the pages and registries, and breaks rules in memory to verify that the tests reject them. It uses Python 3.9 and Pillow. The tests run offline.
 
 The named-action check catches common present-tense verbs after “BookBreaker” outside registered claims. It does not understand every verb, pronouns, implied subjects or words in pictures. A person must still review the copy. Visual checks at 375 and 1280 pixels also remain required; browser access was denied in this workspace.
 
@@ -85,6 +85,7 @@ The player tests verify the eligible set, slug collisions, metadata and every pa
 ## Launch redirect kit
 
 The site still uses https://bookbreaker.bet. `_src/build.py` has one `ORIGIN` constant for canonical, OG, sitemap,
-llms.txt and JSON-LD URLs. Switch it only in the new site's launch-day build.
+robots.txt, llms.txt and JSON-LD URLs. The launch build sets its own origin and draws its own social card.
+Update a page's sitemap date when its own content changes. The shared head and footer edits keep existing page dates.
 The offline redirect generator, CSV contract, account steps and fallback limits are in [`_launch/README.md`](_launch/README.md).
 The saved `_launch/bulk-redirects.csv` is for review and later Cloudflare import. Nothing here changes DNS or enables redirects.

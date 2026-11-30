@@ -1,0 +1,212 @@
+"""Check the generated files and reject broken copies without changing the site."""
+from __future__ import annotations
+
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+from PIL import Image, ImageChops
+
+SOURCE = Path(__file__).resolve().parents[1]
+SITE = SOURCE.parent
+sys.path.insert(0, str(SOURCE))
+
+import build
+import check
+import og
+from content import CLAIMS, FACTS, NFL_LICENSE_LABEL
+from page_rules import Document, clean
+from pages import DATA_PAGES, PLAYER_DATA_PAGES, PUBLISHED, SEARCH_PAGES
+
+
+def sitemap_dates(text):
+    ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+    return {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in ET.fromstring(text)}
+
+
+class SiteFloorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.published = {rel: (SITE / rel).read_text() for rel in PUBLISHED}
+
+    def assert_rejected(self, rel, broken, issue):
+        original = self.published[rel]
+        self.assertNotEqual(original, broken)
+        with patch.dict(self.published, {rel: broken}):
+            self.assertTrue(any(f.startswith(rel + ':') and issue in f for f in check.floor_issues(self.published)))
+        self.assertEqual(self.published[rel], original)
+        self.assertEqual(check.floor_issues(self.published), [])
+
+    def test_robots_has_a_separate_allow_group_for_each_bot(self):
+        robots = self.published['robots.txt']
+        bots = ['*', 'Googlebot', 'Bingbot', 'Applebot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',
+                'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot']
+        *groups, sitemap = robots.strip().split('\n\n')
+        self.assertEqual([g.splitlines() for g in groups], [[f'User-agent: {bot}', 'Allow: /'] for bot in bots])
+        self.assertEqual(sitemap, f'Sitemap: {build.ORIGIN}/sitemap.xml')
+        self.assertNotIn('disallow', robots.lower())
+        for broken in (robots.replace('User-agent: Applebot\nAllow: /\n\n', ''),
+                       robots.replace('Allow: /', 'Disallow: /', 1),
+                       robots.replace(build.ORIGIN, 'https://wrong.example')):
+            self.assert_rejected('robots.txt', broken, 'crawler groups or sitemap URL')
+
+    def test_social_card_has_safe_margins_and_is_repeatable(self):
+        source = SITE / 'og.png'
+        data = source.read_bytes()
+        self.assertLess(len(data), 300_000)
+        with Image.open(source) as card:
+            self.assertEqual((card.format, card.size), ('PNG', (1200, 630)))
+            background = Image.new('RGB', card.size, card.getpixel((0, 0)))
+            left, top, right, bottom = ImageChops.difference(card, background).getbbox()
+            self.assertTrue(left >= 60 and top >= 60 and right <= 1140 and bottom <= 570)
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory) / 'og.png'
+            colours = og.palette(SITE / 'style.css')
+            for _ in range(2):
+                og.draw_card(copy, build.NAME, colours)
+                self.assertEqual(copy.read_bytes(), data)
+        with io.BytesIO() as wrong:
+            Image.new('RGB', (1200, 629)).save(wrong, format='PNG')
+            self.assertEqual(check.image_issues('og.png', wrong.getvalue(), og.SIZE, og.MAX_BYTES),
+                             ['og.png: expected a 1200x630 PNG'])
+        self.assertEqual(check.image_issues('og.png', data.ljust(300_000, b'\0'), og.SIZE, og.MAX_BYTES),
+                         ['og.png: must be under 300000 bytes'])
+        self.assertEqual(check.image_issues('og.png', data, og.SIZE, og.MAX_BYTES), [])
+
+    def test_icon_is_resized_from_the_existing_mark(self):
+        data = (SITE / 'icon-192.png').read_bytes()
+        with Image.open(SITE / 'icon-512.png') as original, Image.open(io.BytesIO(data)) as icon:
+            self.assertEqual((icon.format, icon.size), ('PNG', (192, 192)))
+            expected = original.resize((192, 192), Image.Resampling.LANCZOS)
+            self.assertEqual(icon.tobytes(), expected.tobytes())
+        self.assertEqual(check.image_issues('icon-192.png', (SITE / 'icon-512.png').read_bytes(), (192, 192)),
+                         ['icon-192.png: expected a 192x192 PNG'])
+        self.assertEqual(check.image_issues('icon-192.png', data, (192, 192)), [])
+
+    def test_every_head_has_social_metadata_theme_colour_and_icons(self):
+        bg = re.search(r'--bg:\s*(#[0-9a-f]{6})', (SITE / 'style.css').read_text())[1]
+        for rel, source in self.published.items():
+            if not rel.endswith('.html'):
+                continue
+            with self.subTest(page=rel):
+                head, = Document(source).root.all('head')
+                meta = {m.attrs.get('property', m.attrs.get('name')): m.attrs.get('content') for m in head.all('meta')}
+                links = {n.attrs['href']: n.attrs for n in head.all('link')}
+                expected_type = 'article' if rel.split('/')[0] in {p['slug'] for p in SEARCH_PAGES} or \
+                    rel.startswith(('nfl-team-scoring/', 'nfl-player-stats/')) else 'website'
+                self.assertEqual(meta['og:type'], expected_type)
+                self.assertEqual(meta['og:title'], clean(head.all('title')[0].text()))
+                self.assertEqual(meta['og:description'], meta['description'])
+                self.assertEqual(meta['og:url'], build.ORIGIN + '/' + rel.removesuffix('index.html'))
+                self.assertEqual(meta['og:image'], build.ORIGIN + '/og.png')
+                self.assertEqual((meta['og:image:width'], meta['og:image:height']), ('1200', '630'))
+                self.assertEqual(meta['twitter:card'], 'summary_large_image')
+                self.assertEqual(meta['theme-color'], bg)
+                self.assertEqual(links['/icon-192.png']['sizes'], '192x192')
+                self.assertEqual(links['/icon-192.png']['type'], 'image/png')
+                self.assertTrue({'/favicon.ico', '/icon.svg', '/apple-touch-icon.png'} <= links.keys())
+        home = self.published['index.html']
+        for good, bad, issue in [('og.png', 'wrong.png', 'og:image'),
+                                 ('summary_large_image', 'summary', 'twitter:card'),
+                                 (f'content="{bg}"', 'content="#ffffff"', 'theme-color'),
+                                 ('sizes="192x192"', 'sizes="512x512"', '192x192 icon link')]:
+            self.assert_rejected('index.html', home.replace(good, bad, 1), issue)
+
+    def test_home_guide_faq_matches_the_schema_and_links(self):
+        home = self.published['index.html']
+        doc = Document(home).root
+        main, = doc.all('main')
+        sections = [s.attrs.get('id') for s in main.all('section')]
+        self.assertEqual(sections.index('search-faq') + 1, sections.index('search-pages'))
+        faq, = [s for s in main.all('section') if s.attrs.get('id') == 'search-faq']
+        rows = []
+        for detail in faq.all('details'):
+            title, = detail.all('summary')
+            answer, link_paragraph = detail.all('p')
+            link, = link_paragraph.all('a')
+            rows.append((clean(title.text()), clean(answer.text()), link.attrs['href']))
+        self.assertEqual(rows, [(p['title'], p['answer'], f'/{p["slug"]}/') for p in SEARCH_PAGES])
+        schemas = [json.loads(s.text()) for s in doc.all('script') if s.attrs.get('type') == 'application/ld+json']
+        company = {'@type': 'Organization', 'name': 'Kerr & Company', 'url': 'https://kerrandcompanyholdings.com/'}
+        context = {'@context': 'https://schema.org'}
+        self.assertEqual(schemas, [
+            {**context, **company},
+            {**context, '@type': 'WebSite', 'name': 'BookBreaker', 'url': build.ORIGIN + '/'},
+            {**context, '@type': 'Person', 'name': 'Matthew Kerr', 'worksFor': company},
+            {**context, '@type': 'FAQPage', 'mainEntity': [
+                {'@type': 'Question', 'name': title, 'acceptedAnswer': {'@type': 'Answer', 'text': answer}}
+                for title, answer, _ in rows
+            ]},
+        ])
+        self.assertEqual([a.attrs['href'] for a in doc.all('a') if a.attrs['href'] == company['url']], [company['url']])
+        answer = SEARCH_PAGES[0]['answer']
+        self.assert_rejected('index.html', home.replace(json.dumps(answer), '"Different answer."', 1), 'JSON-LD')
+        self.assert_rejected('index.html', home.replace(f'<p>{answer}</p>', '<p>Different answer.</p>', 1), 'guide FAQ')
+
+    def test_llms_covers_the_guides_plans_tool_methods_and_sources(self):
+        text = self.published['llms.txt']
+        self.assertGreaterEqual(len(text.encode('utf-8')), 8000)
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        self.assertEqual(len(set(lines)), len(lines))
+        for p in SEARCH_PAGES:
+            self.assertIn(f'[{p["title"]}]({build.ORIGIN}/{p["slug"]}/)\n\n{p["answer"]}', text)
+        for key in ('price', 'keep', 'local', 'counts'):
+            self.assertIn(CLAIMS[key]['text'], text)
+        for key in ('bands', 'spots', 'horizon', 'pool'):
+            self.assertIn(FACTS[f'method-{key}']['text'], text)
+        players = json.loads(self.published['streak-checker/nfl.json'])['players']
+        for snippet in (f'{len(players)} NFL quarterbacks', f'{len(SEARCH_PAGES)} guide pages',
+                        f'{len(DATA_PAGES)} team scoring pages', f'{len(PLAYER_DATA_PAGES)} player stats pages',
+                        'Mac and Windows', 'no download or launch date', 'Wilson calculation', 'nflverse',
+                        NFL_LICENSE_LABEL, f'Contact: {build.EMAIL}', f'Checked: {build.CHECKED}'):
+            self.assertIn(snippet, text)
+        for broken in (text.encode('utf-8')[:7990].decode('utf-8', errors='ignore'), text + lines[-1] + '\n'):
+            self.assert_rejected('llms.txt', broken, 'no repeated content lines')
+
+    def test_support_has_the_contact_instructions_and_sitewide_links(self):
+        rel = 'support/index.html'
+        support = self.published[rel]
+        body, = Document(support).root.all('main')
+        email, = body.all('a')
+        self.assertEqual(email.attrs['href'], f'mailto:{build.EMAIL}')
+        for phrase in ('page or tool', 'what you typed', 'computer and browser', 'still in development',
+                       'nothing to download or activate'):
+            self.assertIn(phrase, clean(body.text()))
+        for path, source in self.published.items():
+            if path.endswith('.html'):
+                footer, = Document(source).root.all('footer')
+                self.assertEqual([clean(a.text()) for a in footer.all('a') if a.attrs['href'] == '/support/'],
+                                 ['Support'], path)
+        self.assertIn(f'[Support]({build.ORIGIN}/support/)', self.published['llms.txt'])
+        self.assert_rejected(rel, support.replace(build.EMAIL, 'wrong@example.com', 1), 'support details')
+        self.assert_rejected('404.html', self.published['404.html'].replace('<p><a href="/support/">Support</a></p>', ''),
+                             'support link in footer')
+
+    def test_lastmod_moves_only_for_the_changed_page(self):
+        before = sitemap_dates(self.published['sitemap.xml'])
+        url = build.ORIGIN + '/support/'
+        self.assertEqual(before[url], '2026-11-30')
+        changed = {**build.CORE_MODIFIED, '/support/': '2026-12-01'}
+        updated_support = build.support(build.NAME).replace('which page or tool', 'which tool or page')
+        with tempfile.TemporaryDirectory() as folder:
+            site = Path(folder)
+            with patch.object(build, 'SITE', site), patch.object(build, 'CORE_MODIFIED', changed), \
+                    patch.object(build, 'support', return_value=updated_support), redirect_stdout(io.StringIO()):
+                build.main()
+            self.assertIn(updated_support, (site / 'support/index.html').read_text())
+            self.assertEqual((site / 'pricing/index.html').read_text(), self.published['pricing/index.html'])
+            after = sitemap_dates((site / 'sitemap.xml').read_text())
+        self.assertEqual(after, {**before, url: '2026-12-01'})
+        self.assert_rejected('sitemap.xml', self.published['sitemap.xml'].replace(
+            f'<loc>{url}</loc><lastmod>{before[url]}</lastmod>', f'<loc>{url}</loc>'), 'lastmod dates')
+
+
+if __name__ == '__main__':
+    unittest.main()

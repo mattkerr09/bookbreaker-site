@@ -11,6 +11,7 @@ from pages import NFL_INDEX, PLAYER_INDEX, SEARCH_PAGES
 from stats import NFL_READ, NFL_SOURCE
 
 NFL_LICENSE = "https://creativecommons.org/licenses/by/4.0/"
+NFL_LICENSE_LABEL = "CC BY 4.0"
 DATA = Path(__file__).resolve().parent / "data"
 FACTS = {item["id"]: item for item in json.loads((DATA / "facts.json").read_text())}
 CLAIMS = {item["id"]: item for item in json.loads((DATA / "claims.json").read_text())}
@@ -61,7 +62,7 @@ def faq(items: list[tuple[str, str]]) -> str:
 
 def nfl_credit() -> str:
     return ('<li>NFL data: <a href="https://github.com/nflverse/nflverse-data">nflverse</a>, licensed '
-            f'<a href="{NFL_LICENSE}">CC BY 4.0</a>. Counts and ranges computed by BookBreaker.</li>')
+            f'<a href="{NFL_LICENSE}">{NFL_LICENSE_LABEL}</a>. Counts and ranges computed by BookBreaker.</li>')
 
 
 # Rival betting-research apps and sites are named and dated, never linked.

@@ -23,14 +23,16 @@ SLUG = 'streak-checker'
 TITLE = 'Did the streak hold? A free NFL player streak checker'
 DESCRIPTION = ('Choose an NFL player and a yardage number. See how often he reached it in his last 5 or 10 games, with a '
                'range, and how his similar past runs did in the next 5 games.')
-EPOCH = date(2024, 1, 1)
+SEASONS = (2024, 2025, 2026)
+WINDOWS = (5, 10)
+EPOCH = date(SEASONS[0], 1, 1)
 MIN_GAMES = 5
 
 
 def checker_data(rows: list[dict] | None = None, rows_2026: list[dict] | None = None) -> dict:
     """Players with their main-stat values in date order, as compact [day, opponent index, value] triples."""
     schedule = {}
-    for season in (2024, 2025):
+    for season in SEASONS[:-1]:
         for code, games in season_scores(season=season).items():
             for g in games:
                 schedule[(code, g['id'])] = g
@@ -167,7 +169,7 @@ SCRIPT = r"""(function () {
 """
 
 
-def checker_body() -> str:
+def checker_body(player_count: int) -> str:
     faqs = [
         ('Where do the numbers come from?',
          '<p>From nflverse weekly player statistics for the 2024, 2025 and 2026 regular seasons, joined to the nflverse '
@@ -188,7 +190,7 @@ def checker_body() -> str:
             '<p class="lede">Choose a player and a yardage number. The checker counts how often he reached it in his last '
             '5 or 10 games, with a range, then looks back at his own past runs at the same rate and counts what came in '
             'the next 5 games.</p>'
-            f'<p>It holds {len(checker_data()["players"])} NFL quarterbacks, running backs, wide receivers and tight ends, '
+            f'<p>It holds {player_count} NFL quarterbacks, running backs, wide receivers and tight ends, '
             'with their regular-season games from 2024 to 2026. The range is the Wilson 95% range: how far the true rate '
             'could plausibly be from this count, given so few games.</p>' + cta(True) + '</section>'
             '<div class="search-body" id="checker">'
@@ -196,8 +198,8 @@ def checker_body() -> str:
             '<label for="who">Player</label><input id="who" list="players" placeholder="Start typing a name">'
             '<datalist id="players"></datalist>'
             '<label for="line">Yards</label><input id="line" type="number" min="0" step="1" inputmode="numeric">'
-            '<label for="win">Games</label><select id="win"><option value="5">Last 5</option>'
-            '<option value="10" selected>Last 10</option></select></form>'
+            f'<label for="win">Games</label><select id="win"><option value="{WINDOWS[0]}">Last {WINDOWS[0]}</option>'
+            f'<option value="{WINDOWS[1]}" selected>Last {WINDOWS[1]}</option></select></form>'
             '<p class="checker-status" aria-live="polite">Loading players.</p>'
             '<div id="result" aria-live="polite"><noscript><p>The checker needs JavaScript. Each player page under '
             '<a href="/nfl-player-stats/">NFL player stats</a> shows 2025 and 2026 counts at a fixed mark without it.</p></noscript></div>'
@@ -212,8 +214,8 @@ def checker_body() -> str:
             faq(faqs) +
             '<section class="sources"><h2>Sources</h2><ul>' + ''.join(
                 f'<li><a href="{e(url)}">nflverse weekly player statistics, {year} CSV</a>. Read '
-                f'{PLAYER_READ if year < 2026 else PLAYER_2026_READ}.</li>'
-                for year, url in ((2024, PLAYER_SOURCES[0]), (2025, PLAYER_SOURCES[1]), (2026, PLAYER_2026_SOURCE))) +
+                f'{PLAYER_2026_READ if year == SEASONS[-1] else PLAYER_READ}.</li>'
+            for year, url in zip(SEASONS, (*PLAYER_SOURCES, PLAYER_2026_SOURCE))) +
             f'<li><a href="{e(NFL_SOURCE)}">nflverse games.csv</a>. Read {NFL_READ} for 2024 and 2025, and '
             f'{NFL_READ_2026} for 2026.</li>' + nfl_credit() + '</ul></section>'
             '</div></article><script src="/streak-checker/checker.js" defer></script>')

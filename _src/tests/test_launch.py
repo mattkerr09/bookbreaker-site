@@ -7,11 +7,16 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image, ImageChops
 
 SOURCE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SOURCE))
 
 import launch  # noqa: E402
+import og  # noqa: E402
+from build import NAME as CURRENT_NAME, ORIGIN  # noqa: E402
 from pages import PUBLISHED  # noqa: E402
 
 
@@ -41,6 +46,35 @@ class LaunchBuildTests(unittest.TestCase):
         llms = (self.out / 'llms.txt').read_text()
         self.assertTrue(llms.startswith('# Streakgauge'))
         self.assertIn('(https://streakgauge.com/pricing/)', llms)
+
+    def test_crawler_and_card_use_the_launch_brand(self):
+        robots = self.out / 'robots.txt'
+        live = (SOURCE.parent / 'robots.txt').read_text()
+        self.assertEqual(robots.read_text(), live.replace(ORIGIN, launch.NEW_ORIGIN))
+        self.assertIn(f'content="{launch.NEW_ORIGIN}/og.png"', (self.out / 'index.html').read_text())
+        card = self.out / 'og.png'
+        colours = og.palette(self.out / 'style.css')
+        with Image.open(card) as image, Image.open(SOURCE.parent / 'og.png') as old:
+            self.assertEqual(image.size, (1200, 630))
+            self.assertNotEqual(image.crop((60, 60, 500, 130)).tobytes(), old.crop((60, 60, 500, 130)).tobytes())
+            self.assertIsNone(ImageChops.difference(image.crop((0, 130, 1200, 630)), old.crop((0, 130, 1200, 630))).getbbox())
+        with tempfile.TemporaryDirectory() as folder:
+            expected = Path(folder) / 'expected.png'
+            og.draw_card(expected, CURRENT_NAME, colours)
+            self.assertNotEqual(card.read_bytes(), expected.read_bytes())
+            og.draw_card(expected, launch.NAME, colours)
+            self.assertEqual(card.read_bytes(), expected.read_bytes())
+        with Image.open(self.out / 'icon-192.png') as icon, Image.open(self.out / 'icon-512.png') as original:
+            self.assertEqual(icon.tobytes(), original.resize((192, 192), Image.Resampling.LANCZOS).tobytes())
+
+        read_text = Path.read_text
+
+        def wrong_origin(path, *args, **kwargs):
+            return live if path == robots else read_text(path, *args, **kwargs)
+
+        with patch.object(Path, 'read_text', wrong_origin):
+            self.assertTrue(any('robots.txt: crawler groups or sitemap URL' in failure for failure in launch.gate(self.out)))
+        self.assertEqual(launch.gate(self.out), [])
 
     def test_gate_catches_a_leftover_name_and_a_missing_icon(self):
         with tempfile.TemporaryDirectory() as folder:
