@@ -6,6 +6,7 @@ import sys
 import unittest
 from collections import defaultdict
 from contextlib import redirect_stdout
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -21,6 +22,12 @@ from page_rules import Document, clean
 from pages import PLAYER_INDEX, PLAYER_PAGES
 from player_data import PLAYER_2026_READ, read_2026_rows, read_player_rows
 from stats import current_season_scores, rate, season_scores
+
+RECENCY_DATE = date(2026, 1, 29)
+INTRO_RULE = ('A run counts as current only if the player last played in the newest season and no more than '
+              '21 days before {}, the latest played game in the data.')
+METHOD_RULE = ("We counted a run as current only if the player's last game was in the newest season and no more "
+               'than 21 days before {}, the latest played game in the data.')
 
 
 def day(number):
@@ -46,6 +53,53 @@ class NFLRunsTests(unittest.TestCase):
         cls.history = read_player_rows()
         cls.now = read_2026_rows()
         cls.players = {p['slug']: p for p in PLAYER_PAGES}
+        cls.dates = {}
+        for season in (season_scores(season=2024), season_scores(season=2025), current_season_scores()):
+            for games in season.values():
+                for game in games:
+                    cls.dates[game['id']] = game['date']
+        cls.newest_date = max(cls.dates[row['game_id']] for row in cls.history + cls.now)
+        cls.newest_season = max(row['season'] for row in cls.history + cls.now)
+
+    def report_at_age(self, season, age):
+        player = dict(player_id='test', name='Test Player', slug='test-player', position='RB',
+                      stat='rushing_yards', median=20)
+        schedules = {year: {'DET': []} for year in (2024, 2025, 2026)}
+        logs = defaultdict(list)
+
+        def add_game(year, week, when, identity=None):
+            game_id = f'{year}_{week}'
+            schedules[year]['DET'].append(dict(id=game_id, date=when.isoformat(), season=year,
+                                               opponent='GB', week=week))
+            if identity:
+                logs[year].append(dict(player_id=identity, team='DET', opponent_team='GB', week=str(week),
+                                       season=str(year), game_id=game_id, carries='8', rushing_yards='20',
+                                       rushing_tds='0', receptions='0', receiving_yards='0', receiving_tds='0'))
+
+        latest = RECENCY_DATE - timedelta(days=age)
+        for week in range(1, 9):
+            add_game(season, week, latest - timedelta(days=8 - week), player['player_id'])
+        add_game(2026, 9, RECENCY_DATE, 'outside-catalog')
+        add_game(2026, 10, RECENCY_DATE + timedelta(days=5))
+        with patch.object(nfl_runs, 'season_scores', side_effect=lambda *, season: schedules[season]), \
+                patch.object(nfl_runs, 'current_season_scores', return_value=schedules[2026]), \
+                patch.object(nfl_runs, 'read_player_rows', return_value=logs[2025]), \
+                patch.object(nfl_runs, 'read_2026_rows', return_value=logs[2026]):
+            return nfl_runs.report([player])[0]
+
+    def test_previous_season_run_is_not_current(self):
+        row = self.report_at_age(2025, 1)
+        self.assertEqual((row['current'], row['current_note']), (0, 'last played 2026-01-28'))
+        self.assertEqual((row['longest'], row['k'], row['n']), (8, 8, 8))
+
+    def test_22_days_is_too_old(self):
+        row = self.report_at_age(2026, 22)
+        self.assertEqual((row['current'], row['current_note']), (0, 'last played 2026-01-07'))
+        self.assertEqual((row['longest'], row['k'], row['n']), (8, 8, 8))
+
+    def test_21_days_is_current(self):
+        row = self.report_at_age(2026, 21)
+        self.assertEqual((row['current'], row['current_note']), (8, None))
 
     def test_runs_on_hand_made_logs(self):
         cases = [
@@ -56,7 +110,7 @@ class NFLRunsTests(unittest.TestCase):
             ('single game', [25], (1, 1, day(1), day(1), 1, 1)),
             ('empty log', [], (0, 0, None, None, 0, 0)),
             ('exactly on the mark', [20, 21], (2, 2, day(1), day(2), 2, 2)),
-            ('two longest runs', [0, 21, 22, 0, 23, 24], (2, 2, day(2), day(3), 4, 6)),
+            ('two longest runs', [0, 21, 22, 0, 23, 24], (2, 2, day(5), day(6), 4, 6)),
         ]
         for label, values, expected in cases:
             with self.subTest(case=label):
@@ -65,11 +119,7 @@ class NFLRunsTests(unittest.TestCase):
                 self.assertEqual(nfl_runs.runs(games, 20), dict(zip(fields, expected)))
 
     def test_report_recounts_every_player(self):
-        dates = {}
-        for season in (season_scores(season=2024), season_scores(season=2025), current_season_scores()):
-            for games in season.values():
-                for game in games:
-                    dates[game['id']] = game['date']
+        dates = self.dates
         logs = defaultdict(list)
         for raw in self.history + self.now:
             logs[raw['player_id']].append(raw)
@@ -81,16 +131,19 @@ class NFLRunsTests(unittest.TestCase):
                 values = [int(float(game[p['stat']] or 0)) for game in log]
                 mark = row['mark']
                 current = 0
-                for value in reversed(values):
-                    if value < mark:
-                        break
-                    current += 1
+                latest = dates[log[-1]['game_id']]
+                age = (date.fromisoformat(self.newest_date) - date.fromisoformat(latest)).days
+                if log[-1]['season'] == self.newest_season and age <= 21:
+                    for value in reversed(values):
+                        if value < mark:
+                            break
+                        current += 1
                 longest = next_start = 0
                 start = end = None
                 for i, value in enumerate(values):
                     if value < mark:
                         next_start = i + 1
-                    elif i - next_start + 1 > longest:
+                    elif i - next_start + 1 >= longest:
                         longest = i - next_start + 1
                         start = dates[log[next_start]['game_id']]
                         end = dates[log[i]['game_id']]
@@ -100,7 +153,7 @@ class NFLRunsTests(unittest.TestCase):
                 count = rate(values, mark)
                 self.assertEqual((row['k'], row['n']), (count['k'], count['n']))
                 self.assertEqual((row['name'], row['stat'], row['position']), (p['name'], p['stat'], p['position']))
-                self.assertEqual((row['team'], row['latest']), (log[-1]['team'], dates[log[-1]['game_id']]))
+                self.assertEqual((row['team'], row['latest']), (log[-1]['team'], latest))
 
     def test_report_order(self):
         order = [(row['current'], row['longest'], row['name']) for row in self.rows]
@@ -134,7 +187,7 @@ class NFLRunsTests(unittest.TestCase):
         for i, expected in enumerate((current_rows, longest_rows)):
             with self.subTest(table=i):
                 headers = (['Current run', 'Longest run', 'Games at mark'] if i == 0
-                           else ['Longest run', 'First game', 'Last game'])
+                           else ['Longest run', 'First game', 'Last game', 'Run status'])
                 self.assertEqual(cells(tables[i].all('thead')[0].all('tr')[0]), n_fields + headers)
                 actual = table_rows(tables[i])
                 self.assertEqual(len(actual), len(expected))
@@ -145,9 +198,66 @@ class NFLRunsTests(unittest.TestCase):
                     self.assertIn(row['slug'], self.players)
                     self.assertTrue((SITE / row['slug'] / 'index.html').is_file(), href)
                     common = [row['name'], row['team'], row['stat'].replace('_', ' '), str(row['mark'])]
-                    self.assertEqual(cells(html_row), common + ([
-                        str(row['current']), str(row['longest']), f'{row["k"]} of {row["n"]}'
-                    ] if i == 0 else [str(row['longest']), row['start'], row['end']]))
+                    actual_cells = cells(html_row)
+                    if i == 0:
+                        self.assertEqual(actual_cells, common + [
+                            str(row['current']), str(row['longest']), f'{row["k"]} of {row["n"]}'
+                        ])
+                    else:
+                        self.assertEqual(actual_cells[:-1], common + [str(row['longest']), row['start'], row['end']])
+
+    def test_current_table_rows_meet_rule(self):
+        latest_by_player = {}
+        newest_date, newest_season = '', ''
+        for game in self.history + self.now:
+            when = self.dates[game['game_id']]
+            newest_date = max(newest_date, when)
+            newest_season = max(newest_season, game['season'])
+            identity = game['player_id']
+            latest_by_player[identity] = max(latest_by_player.get(identity, ()), (when, game['season']))
+
+        table = Document(nfl_runs.body(self.rows, PLAYER_2026_READ)).root.all('table')[0]
+        actual = table_rows(table)
+        self.assertTrue(actual)
+        for html_row in actual:
+            slug = html_row.all('a')[0].attrs['href'].strip('/')
+            with self.subTest(player=slug):
+                latest, season = latest_by_player[self.players[slug]['player_id']]
+                self.assertEqual(season, newest_season)
+                self.assertLessEqual((date.fromisoformat(newest_date) - date.fromisoformat(latest)).days, 21)
+
+    def test_longest_run_status(self):
+        by_slug = {row['slug']: row for row in self.rows}
+        table = Document(nfl_runs.body(self.rows, PLAYER_2026_READ)).root.all('table')[1]
+        going = set()
+        for html_row in table_rows(table):
+            slug = html_row.all('a')[0].attrs['href'].strip('/')
+            with self.subTest(player=slug):
+                row = by_slug[slug]
+                still_going = row['current'] == row['longest'] and row['latest'] == row['end']
+                going.add(still_going)
+                self.assertEqual(cells(html_row)[-1], 'Still going' if still_going else f"Ended {row['end']}")
+        self.assertEqual(going, {False, True})
+
+    def test_equal_longest_runs_show_later_dates(self):
+        values = [20, 20, 19, 20, 20, 19, 20]
+        games = [dict(date=day(i), yards=value) for i, value in enumerate(values, 1)]
+        row = dict(self.rows[0], latest=day(7), **nfl_runs.runs(games, 20))
+        table = Document(nfl_runs.body([row], PLAYER_2026_READ)).root.all('table')[1]
+        self.assertEqual(cells(table_rows(table)[0])[5:7], [day(4), day(5)])
+
+    def test_intro_states_current_rule_once(self):
+        doc = Document(nfl_runs.body(self.rows, PLAYER_2026_READ)).root
+        rule = INTRO_RULE.format(self.newest_date)
+        self.assertIn(rule, clean(doc.all('section')[0].text()))
+        self.assertEqual(clean(doc.text()).count(rule), 1)
+
+    def test_method_states_current_rule_once(self):
+        doc = Document(nfl_runs.body(self.rows, PLAYER_2026_READ)).root
+        rule = METHOD_RULE.format(self.newest_date)
+        method = next(section for section in doc.all('section') if section.attrs.get('id') == 'method')
+        self.assertIn(rule, clean(method.text()))
+        self.assertEqual(clean(doc.text()).count(rule), 1)
 
     def test_body_keeps_cut_line_ties(self):
         rows = []
@@ -205,7 +315,14 @@ class NFLRunsMutationTests(unittest.TestCase):
         NFLRunsTests.setUpClass()
         rows = NFLRunsTests.rows
         runs, report, body = nfl_runs.runs, nfl_runs.report, nfl_runs.body
+        join_games = nfl_runs.join_games
+        stale = next(row for row in rows if row['current_note'])
+        newest_date = NFLRunsTests.newest_date
         mutations = [
+            ('test_previous_season_run_is_not_current', patch.object(nfl_runs, 'join_games', side_effect=lambda *args:
+                [dict(game, season=2026) for game in join_games(*args)])),
+            ('test_22_days_is_too_old', patch.object(nfl_runs, 'CURRENT_DAYS', 22)),
+            ('test_21_days_is_current', patch.object(nfl_runs, 'CURRENT_DAYS', 20)),
             ('test_runs_on_hand_made_logs',
              patch.object(nfl_runs, 'runs', side_effect=lambda games, mark: runs(games, mark + 1))),
             ('test_report_recounts_every_player',
@@ -217,6 +334,16 @@ class NFLRunsMutationTests(unittest.TestCase):
              patch.object(nfl_runs, 'report', side_effect=lambda players: report(players[:1]))),
             ('test_body_tables_match_report', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
                 body(rows, date).replace(f'<td>{rows[-1]["current"]}</td>', '<td>0</td>', 1))),
+            ('test_current_table_rows_meet_rule', patch.object(NFLRunsTests, 'rows',
+                [dict(row, current=rows[0]['current'] + 1) if row is stale else row for row in rows])),
+            ('test_longest_run_status', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
+                body(rows, date).replace('Still going', 'Ended', 1))),
+            ('test_equal_longest_runs_show_later_dates', patch.object(nfl_runs, 'runs', side_effect=lambda games, mark:
+                dict(runs(games, mark), start=day(1), end=day(2)))),
+            ('test_intro_states_current_rule_once', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
+                body(rows, date).replace(INTRO_RULE.format(newest_date), INTRO_RULE.format(newest_date) * 2, 1))),
+            ('test_method_states_current_rule_once', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
+                body(rows, date).replace(METHOD_RULE.format(newest_date), '', 1))),
             ('test_body_keeps_cut_line_ties',
              patch.object(nfl_runs, '_with_ties', side_effect=lambda rows, limit, key: rows[:limit])),
             ('test_body_copy_and_credit', patch.object(nfl_runs, 'body', side_effect=lambda rows, date:
