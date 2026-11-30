@@ -100,11 +100,14 @@ class CheckerTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'node is not installed')
     def test_home_loads_only_on_interaction_and_retries_a_failed_request(self):
+        player = next(p for p in self.by_name['Josh Allen'] if p['s'] == 'passing yards')
+        expected = reference([g[2] for g in player['g']], 250, 10)
         program = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const data = require(process.argv[1]);
+const expected = JSON.parse(process.argv[3]);
 const requests = [];
 const wait = () => new Promise(resolve => setImmediate(resolve));
 const element = (init = {}) => ({
@@ -164,15 +167,17 @@ vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
   assert.equal(requests.length, 2);
   assert.match(list.innerHTML, /Josh Allen/);
   assert.match(result.innerHTML, /Josh Allen, 250\+ passing yards/);
-  assert.match(result.innerHTML, /5 of 10/);
-  assert.match(result.innerHTML, /13 of 26/);
+  assert.ok(result.innerHTML.includes(`${expected.k} of ${expected.n}`));
+  const later = expected.tooFew ? 'Too few past spots to tell' : `${expected.x} of ${expected.y}`;
+  assert.ok(result.innerHTML.includes(later));
   win.value = '5';
   win.events.change();
   assert.match(result.innerHTML, /of 5/);
   assert.equal(requests.length, 2);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
-        command = ['node', '-e', program, str(SITE / 'streak-checker/nfl.json'), str(SITE / 'home.js')]
+        command = ['node', '-e', program, str(SITE / 'streak-checker/nfl.json'), str(SITE / 'home.js'),
+                   json.dumps(expected)]
         script = (SITE / 'streak-checker/checker.js').read_text()
         broken = script.replace("form.querySelector('fieldset').disabled = false;",
                                 "form.querySelector('fieldset').disabled = false; load();")

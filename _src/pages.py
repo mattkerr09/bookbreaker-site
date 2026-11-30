@@ -10,6 +10,7 @@ SITE_CHECKED_ISO = "2026-11-22"
 PUBLISHED_ISO = "2026-11-21"
 
 from player_data import PLAYER_2026_CHECKED, PLAYER_2026_READ, player_catalog, with_2026
+from stats import NFL_READ_2026
 
 SEARCH_PAGES = [
     {"slug": "nba-player-stats-app", "title": "What should an NBA player stats app show?",
@@ -58,11 +59,13 @@ SEARCH_PAGES = [
 ]
 SEARCH_PATHS = [f"{page['slug']}/index.html" for page in SEARCH_PAGES]
 NFL_TEAMS = json.loads((Path(__file__).resolve().parent / 'data/nfl_teams.json').read_text())
-NFL_INDEX = {"slug": "nfl-team-scoring", "title": "NFL team scoring stats, 2025 season",
-             "description": "Every 2025 regular-season team score, points per game, threshold counts, Wilson ranges and a check of later games for all 32 NFL teams."}
+NFL_INDEX = {"slug": "nfl-team-scoring", "title": "NFL team scoring stats, 2025 and 2026",
+             "description": "2025 and 2026 regular-season scores, counts at 24 points and game logs for all 32 NFL teams.",
+             "modified": NFL_READ_2026}
 TEAM_PAGES = [dict(team, slug=f"{NFL_INDEX['slug']}/{team['slug']}",
-                   title=f"{team['name']} points by game, 2025 season",
-                   description=f"{team['name']} 2025 regular-season points by game, last 5 and last 10 counts, home and away splits, Wilson ranges and a later-games check.")
+                   title=f"{team['name']} points by game, 2025 and 2026",
+                   description=f"{team['name']} regular-season scores from 2025 and 2026 so far, with recent counts and Wilson ranges.",
+                   modified=NFL_READ_2026)
               for team in NFL_TEAMS]
 DATA_PAGES = [NFL_INDEX, *TEAM_PAGES]
 DATA_PATHS = [f"{page['slug']}/index.html" for page in DATA_PAGES]
@@ -72,6 +75,6 @@ PLAYER_INDEX = {"slug": "nfl-player-stats", "title": "NFL player stats by game, 
 PLAYER_PAGES = with_2026(player_catalog())
 PLAYER_DATA_PAGES = [PLAYER_INDEX, *PLAYER_PAGES]
 PLAYER_PATHS = [f"{page['slug']}/index.html" for page in PLAYER_DATA_PAGES]
-PUBLISHED = ["index.html", "home.js", "pricing/index.html", "privacy/index.html", "support/index.html", "streak-checker/index.html",
+PUBLISHED = ["index.html", "home.js", "pricing/index.html", "privacy/index.html", "support/index.html", "about/index.html", "streak-checker/index.html",
              "streak-checker/nfl.json", "streak-checker/checker.js", "404.html", "llms.txt", "robots.txt", "sitemap.xml", "README.md",
              *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS]

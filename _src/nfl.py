@@ -5,8 +5,9 @@ import math
 from statistics import median
 
 from content import cell, cta, e, faq, sources, table
+from nfl_2026 import long_date
 from pages import NFL_INDEX, SITE_CHECKED, TEAM_PAGES
-from stats import BANDS, NFL_READ, band, held_up, rate
+from stats import BANDS, NFL_READ, NFL_READ_2026, band, held_up, rate
 
 TEAM_BY_CODE = {team['abbreviation']: team for team in TEAM_PAGES}
 
@@ -122,7 +123,29 @@ def held_line(r: dict) -> str:
     return f'<section class="held-card"><h2>Held up later</h2><p>{result}</p><p>{e(context)}</p></section>'
 
 
-def team_body(team: dict, r: dict, players_html: str = "") -> str:
+def now_section(team: dict, r: dict, games: list[dict]) -> str:
+    name, t = team['name'], r['threshold']
+    read = f'<time datetime="{NFL_READ_2026}">{long_date(NFL_READ_2026)}</time>'
+    head = f'<section class="now-card"><h2>{e(name)} in 2026 so far</h2>'
+    end = '<p>This section is refreshed after each week’s games.</p></section>'
+    if not games:
+        return head + f'<p>No 2026 regular-season game for {e(name)} appears in the nflverse file read {read}.</p>' + end
+    scores = [g['points'] for g in games]
+    season = rate(scores, t)
+    last = ''
+    if len(scores) >= 5:
+        recent = rate(scores[-5:], t)
+        last = f'<p>Last 5 games at that mark: {count_text(recent)}. Wilson 95% range: {interval(recent)}.</p>'
+    rows = [[cell(g['date'], True), cell(TEAM_BY_CODE[g['opponent']]['name']), cell(g['site'].capitalize()),
+             cell(g['points']), cell(g['allowed'])] for g in games]
+    return (head + f'<p>Through the {read} read, {e(name)} scored {t} or more points in {count_text(season)} games. '
+            f'Wilson 95% range: {interval(season)}.</p>' + last +
+            f'<p>In 2025 it was {count_text(r["season"])}.</p>' +
+            table(['Date', 'Opponent', 'Home or away', 'Points scored', 'Points allowed'], rows,
+                  f'{name}: 2026 regular-season games so far') + end)
+
+
+def team_body(team: dict, r: dict, now: list[dict], players_html: str = "") -> str:
     name, games, t = team['name'], r['games'], r['threshold']
     game_rows = [[cell(g['week'], True), cell(g['date']), f'<td>{e(TEAM_BY_CODE[g["opponent"]]["name"])}</td>',
                   cell(g['site'].capitalize()), cell(g['points']), cell(g['allowed']),
@@ -170,7 +193,7 @@ def team_body(team: dict, r: dict, players_html: str = "") -> str:
             '<div class="threshold-grid">' + ''.join(cards) + '</div>' +
             f'<h2>{name} splits at {t}+ points</h2>' +
             table(['2025 split', f'Reached {t}+', 'Wilson 95% range'], split_rows, f'{name}: separate game counts') +
-            held_line(r) + faq(faqs) + sources(['method-spots']) +
+            held_line(r) + now_section(team, r, now) + faq(faqs) + sources(['method-spots']) +
             '<section class="onward"><h2>Read next</h2><ul>'
             '<li><a href="/nfl-team-scoring/">All NFL team scoring pages</a></li>' + links +
             '<li><a href="/did-the-trend-hold-up/">Did the trend hold up in later games?</a></li>'
@@ -200,39 +223,42 @@ SORT_SCRIPT = '''<script>
 </script>'''
 
 
-def index_body(reports: dict) -> str:
+def index_body(reports: dict, now: dict) -> str:
     rows = []
     for team in sorted(TEAM_PAGES, key=lambda t: t['name']):
-        r = reports[team['abbreviation']]
+        code = team['abbreviation']
+        r = reports[code]
         at24 = r['at24']
-        values = [(team['name'], team_link(team['abbreviation'])), (len(r['games']), str(len(r['games']))),
+        scores = [g['points'] for g in now.get(code, [])]
+        current = rate(scores, 24) if scores else None
+        values = [(team['name'], team_link(code)), (len(r['games']), str(len(r['games']))),
                   (r['ppg'], f'{r["ppg"]:.1f}'), (at24['k'], count_text(at24)),
-                  (at24['lo'], interval(at24))]
+                  (at24['lo'], interval(at24)), (current['k'], count_text(current)) if current else (-1, 'No games')]
         cells = []
         for i, (value, label) in enumerate(values):
             tag, scope = ('th', ' scope="row"') if i == 0 else ('td', '')
             cells.append(f'<{tag}{scope} data-sort="{e(value)}">{label}</{tag}>')
         rows.append('<tr>' + ''.join(cells) + '</tr>')
-    headers = ['Team', 'Games', 'Points per game', 'Games with 24+', 'Wilson 95% range']
+    headers = ['Team', '2025 games', '2025 points per game', '2025 games with 24+', '2025 Wilson 95% range', '2026 so far']
     head = ''.join(f'<th scope="col"{sort}><button type="button">{label}</button></th>'
-                   for label, sort in zip(headers, [' aria-sort="ascending"', '', '', '', '']))
+                   for label, sort in zip(headers, [' aria-sort="ascending"', '', '', '', '', '']))
     return (f'<article><section class="hero search-hero"><h1>{e(NFL_INDEX["title"])}</h1>'
-            '<p class="lede">Read every team’s 2025 regular-season scores, points per game and counts at three scoring '
-            'thresholds. Each team page pairs its game log with Wilson ranges, home and away splits, and a check of '
-            'what followed similar past rates. The table below compares all teams at the same 24-point mark.</p>'
+            '<p class="lede">Read every team’s 2025 and 2026 regular-season scores. Each team page gives game logs, '
+            'counts and Wilson ranges. The 2025 results also show home and away splits and a check of what followed '
+            'similar past rates. The table compares all teams at the same 24-point mark in both seasons.</p>'
             f'<p class="byline">Checked {SITE_CHECKED} · By Matthew Kerr, who makes BookBreaker</p>' + cta() +
             '</section><div class="search-body"><h2>All 32 teams</h2>'
             '<p>Sorted by team name. Use a column button to change the order. The range column sorts by its lower end. '
-            'Points per game sorts by the unrounded average.</p>'
+            'Points per game sorts by the unrounded average. The 2026 column sorts by the count of games with 24 or more points.</p>'
             '<div class="scroll" role="region" tabindex="0" aria-label="NFL team scoring comparison">'
-            '<table id="team-scores"><caption>2025 regular-season team scoring</caption><thead><tr>' + head +
+            '<table id="team-scores"><caption>Regular-season team scoring for 2025 and 2026</caption><thead><tr>' + head +
             '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
             '<h2 id="method">How these pages count games</h2>'
             '<p>I built these tables from completed regular-season games, ordered by date and game ID. '
             'Each played game appears once for each team. Postseason games are left out. '
             'The season label is the season year, so January dates can belong to the prior year’s season.</p>'
-            '<p>At or above includes a score equal to the threshold. Each team’s three thresholds use its own season '
-            'median rounded up, then 7 points below and above it. Last 5 and last 10 use the final played games. '
+            '<p>At or above includes a score equal to the threshold. Each team’s three thresholds use its 2025 median '
+            'rounded up, then 7 points below and above it. Last 5 and last 10 use the final played games. '
             'Splits use that median threshold and count each filtered group separately. Home and away are the file’s '
             'designated sides, including at neutral venues. Overtime points stay in the final score.</p>'
             '<p>The Wilson 95% range uses z = 1.96 and rounds endpoints to whole percentages. It estimates uncertainty '
@@ -251,9 +277,9 @@ def index_body(reports: dict) -> str:
             '<a href="/did-the-trend-hold-up/">See the method applied in the worked study</a>.</p>'
             '<p>The two division links on each page go to its two most recently faced distinct division opponents '
             'in the displayed log.</p>'
-            f'<p>The schedules file was read {NFL_READ}. Its 2026 season rows stop at that read date, so the 2026 '
-            'season is not used anywhere in these calculations.</p>' + faq([
+            f'<p>The schedules file for past seasons was read {NFL_READ}. The 2026 games come from the '
+            f'{long_date(NFL_READ_2026)} read.</p>' + faq([
                 ('Are these player statistics?', '<p>These are team scores. There are no player logs in this dataset batch.</p>'),
-                ('Can I compare the median thresholds across teams?', '<p>The thresholds differ by team. Use the index’s 24-point column for a shared scoring mark.</p>'),
-                ('Where are the source rows?', '<p>Each team page has every included 2025 game. The Sources list names the schedules file and the dated method notes.</p>'),
+                ('Can I compare the median thresholds across teams?', '<p>The thresholds differ by team. Use the 24-point counts on this page to compare teams.</p>'),
+                ('Where are the source rows?', '<p>Each team page has every included 2025 and 2026 game. The Sources list names the schedules file and the dated method notes.</p>'),
             ]) + sources(['method-spots']) + '</div></article>' + SORT_SCRIPT)

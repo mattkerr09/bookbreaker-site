@@ -52,17 +52,18 @@ The individual player pages use their own logs for the later check. Their mark c
 
 ## Page families
 
-5 main pages:
+6 main pages:
 
 - [Home](https://bookbreaker.bet/) shows the app plan, the free checker, computed examples, dated price comparisons and questions covered by the guides.
 - [Price](https://bookbreaker.bet/pricing/) gives the planned licence, optional updates and totals with and without those updates.
 - Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
 - [Privacy](https://bookbreaker.bet/privacy/) covers the site's visit counts and the app's planned account and privacy details.
 - [Support](https://bookbreaker.bet/support/) gives the email address and what to include when asking for help.
+- [About](https://bookbreaker.bet/about/) names the maker and credits the NFL data.
 
 10 guide pages answer the questions below with examples, methods or dated comparisons.
 
-33 team scoring pages. The [NFL team scoring](https://bookbreaker.bet/nfl-team-scoring/) index compares teams using the same points mark. Its 32 team pages give the season game logs, threshold cards, scores by game, splits and a later-games check for each team.
+33 team scoring pages. The [NFL team scoring](https://bookbreaker.bet/nfl-team-scoring/) index compares 2025 and 2026 counts at the same 24-point mark. Its 32 team pages give 2025 and 2026 game logs. The 2025 results include threshold cards, splits and a later-games check.
 
 274 player stats pages. The [NFL player stats](https://bookbreaker.bet/nfl-player-stats/) index lists players by position and links to 273 game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
 

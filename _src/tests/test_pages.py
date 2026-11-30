@@ -26,7 +26,7 @@ import build
 from build import ORIGIN
 from pages import DATA_PAGES, DATA_PATHS, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PATHS, PUBLISHED, SEARCH_PAGES, SEARCH_PATHS
 from player_data import PLAYER_2026_READ
-from stats import NFL_READ, NFL_SOURCE, example, held_up, season_scores, wilson
+from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, example, held_up, season_scores, wilson
 from page_rules import Document, article_issues, clean, jaccard, registry_issues, shingles, words
 
 
@@ -48,23 +48,29 @@ class BuildAndPageTests(unittest.TestCase):
     def test_inventory_sitemap_llms_and_no_extra_pages(self):
         self.assertEqual(len(SEARCH_PAGES), 10)
         self.assertEqual(len(set(SEARCH_PATHS)), 10)
-        self.assertEqual(set(PUBLISHED), set(SEARCH_PATHS + DATA_PATHS + PLAYER_PATHS) | {'index.html', 'home.js', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'streak-checker/index.html', 'streak-checker/nfl.json', 'streak-checker/checker.js', '404.html', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
+        core = {'index.html', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'about/index.html',
+                'streak-checker/index.html', '404.html'}
+        data = set(SEARCH_PATHS + DATA_PATHS + PLAYER_PATHS)
+        self.assertEqual(set(PUBLISHED), core | data | {'home.js', 'streak-checker/nfl.json',
+                         'streak-checker/checker.js', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
         actual = {str(p.relative_to(SITE)) for p in SITE.rglob('*.html')
                   if not any(part.startswith('.') for part in p.relative_to(SITE).parts)
                   and p.relative_to(SITE).parts[0] != '_src'}
-        self.assertEqual(actual, set(SEARCH_PATHS + DATA_PATHS + PLAYER_PATHS) | {'index.html', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'streak-checker/index.html', '404.html'})
+        self.assertEqual(actual, core | data)
         sitemap = ET.fromstring(read('sitemap.xml'))
         ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
         entries = {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in sitemap}
-        expected_urls = {ORIGIN + p for p in ('/', '/pricing/', '/privacy/', '/support/', '/streak-checker/')} | {
+        expected_urls = {ORIGIN + p for p in ('/', '/pricing/', '/privacy/', '/support/', '/about/', '/streak-checker/')} | {
             f'{ORIGIN}/{p["slug"]}/' for p in SEARCH_PAGES + DATA_PAGES + PLAYER_DATA_PAGES}
         self.assertEqual(set(entries), expected_urls)
         self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in PLAYER_DATA_PAGES}, {PLAYER_2026_READ})
+        self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in DATA_PAGES}, {NFL_READ_2026})
         self.assertEqual(entries[f'{ORIGIN}/streak-checker/'], PLAYER_2026_READ)
         self.assertEqual(entries[f'{ORIGIN}/'], '2026-11-30')
         self.assertEqual(entries[f'{ORIGIN}/support/'], '2026-11-30')
-        self.assertEqual({v for k, v in entries.items() if k not in {f'{ORIGIN}/{p["slug"]}/' for p in PLAYER_DATA_PAGES}
-                          | {ORIGIN + p for p in ('/', '/support/', '/streak-checker/')}}, {build.CHECKED_ISO})
+        self.assertEqual(entries[f'{ORIGIN}/about/'], '2026-11-30')
+        unchanged = {f'{ORIGIN}/{p["slug"]}/' for p in SEARCH_PAGES} | {f'{ORIGIN}/pricing/', f'{ORIGIN}/privacy/'}
+        self.assertEqual({entries[url] for url in unchanged}, {build.CHECKED_ISO})
         llms = read('llms.txt').split('## Guides and answers\n')[1]
         for page in SEARCH_PAGES:
             self.assertIn(f'{ORIGIN}/{page["slug"]}/', llms)

@@ -212,6 +212,56 @@ class SiteFloorTests(unittest.TestCase):
         self.assert_rejected('404.html', self.published['404.html'].replace('<p><a href="/support/">Support</a></p>', ''),
                              'support link in footer')
 
+    def test_about_has_only_the_existing_facts_and_links(self):
+        rel = 'about/index.html'
+        original = self.published[rel]
+        home = Document(self.published['index.html']).root
+        answers = {clean(d.all('summary')[0].text()): clean(text_content(d.classes('home-faq-answer')[0]))
+                   for d in home.classes('faq')[0].all('details')}
+        maker, email = answers['Who makes it?'].split(' Email ')
+        credit, = home.classes('home-data-credit')[0].all('li')
+        status = answers[f'Can I get {build.NAME} now?'].removeprefix('Not yet. ').replace(' and no launch date.', '.')
+        privacy_support = 'Privacy · Support'
+
+        def verify(source):
+            body, = Document(source).root.all('main')
+            article, = body.all('article')
+            self.assertEqual(clean(text_content(body)), clean(text_content(article)))
+            elements = [node for node in article.children if isinstance(node, Node)]
+            self.assertEqual([(n.tag, clean(text_content(n))) for n in elements],
+                             [('h1', f'About {build.NAME}'), ('p', maker), ('p', status),
+                              ('ul', clean(text_content(credit))), ('p', 'Email ' + email), ('p', privacy_support)])
+            self.assertEqual([a.attrs['href'] for a in article.all('a')],
+                             [*(a.attrs['href'] for a in credit.all('a')), f'mailto:{build.EMAIL}', '/privacy/', '/support/'])
+            self.assertEqual(body.all('img') + body.all('svg'), [])
+
+        with self.assertRaises(AssertionError):
+            verify(original.replace('</article>', '<p>Extra fact.</p></article>'))
+        verify(original)
+
+    def test_about_is_listed_once_and_in_each_company_footer(self):
+        def verify():
+            url = build.ORIGIN + '/about/'
+            sitemap = self.published['sitemap.xml']
+            self.assertEqual(sitemap.count(f'<loc>{url}</loc>'), 1)
+            self.assertEqual(self.published['llms.txt'].count(f'[About]({url})'), 1)
+            for path, source in self.published.items():
+                if not path.endswith('.html'):
+                    continue
+                footer, = Document(source).root.all('footer')
+                company, = [head for head in footer.classes('foot-head') if clean(head.text()) == 'Company']
+                company_group, = [group for group in footer.classes('foot-grid')[0].children
+                                  if isinstance(group, Node) and company in group.children]
+                links = [a for a in footer.all('a') if a.attrs['href'] == '/about/']
+                self.assertEqual([clean(a.text()) for a in links], ['About'], path)
+                self.assertIn(links[0], company_group.all('a'), path)
+                self.assertEqual([a.attrs['href'] for a in footer.all('a')].count(build.COMPANY_URL), 1, path)
+
+        broken = self.published['404.html'].replace('<p><a href="/about/">About</a></p>', '')
+        with patch.dict(self.published, {'404.html': broken}), self.assertRaises(AssertionError):
+            verify()
+        verify()
+
     def test_lastmod_moves_only_for_the_changed_page(self):
         before = sitemap_dates(self.published['sitemap.xml'])
         url = build.ORIGIN + '/support/'

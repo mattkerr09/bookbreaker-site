@@ -63,6 +63,27 @@ class LaunchBuildTests(unittest.TestCase):
             self.assertTrue(any(f.startswith('index.html: old name') for f in launch.gate(self.out)))
         self.assertEqual(launch.gate(self.out), [])
 
+    def test_about_uses_the_launch_name_and_origin(self):
+        path = self.out / 'about/index.html'
+        original = path.read_text()
+        url = launch.NEW_ORIGIN + '/about/'
+
+        def verify(source):
+            doc = Document(source).root
+            main, = doc.all('main')
+            self.assertEqual([clean(h.text()) for h in main.all('h1')], [f'About {launch.NAME}'])
+            self.assertIn(f'{launch.NAME} is in development.', clean(main.text()))
+            self.assertIn(f'Counts and ranges computed by {launch.NAME}.', clean(main.text()))
+            self.assertIn(f'<link rel="canonical" href="{url}">', source)
+            self.assertIn(f'<loc>{url}</loc>', (self.out / 'sitemap.xml').read_text())
+            self.assertIn(f'[About]({url})', (self.out / 'llms.txt').read_text())
+            self.assertIsNone(launch.OLD.search(source))
+
+        with self.assertRaises(AssertionError):
+            verify(original.replace(launch.NAME, CURRENT_NAME))
+        verify(original)
+        self.assertEqual(launch.gate(self.out), [])
+
     def test_crawler_and_card_use_the_launch_brand(self):
         robots = self.out / 'robots.txt'
         live = (SOURCE.parent / 'robots.txt').read_text()

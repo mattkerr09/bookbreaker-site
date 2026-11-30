@@ -30,7 +30,8 @@ The page inventory is `_src/pages.py`. The generator, checker and tests use it.
 - `/nfl-nba-player-stats-on-windows/`: league game logs in a Windows browser, a spreadsheet count from the nflverse CSV
   and one computed 2025 player example.
 - `/sports-stats-app-no-account/`: what no account means, what a local app still sends, and three checks for any app.
-- `/nfl-team-scoring/`: a sortable comparison of all 32 teams, linked to each team's 2025 game log.
+- `/nfl-team-scoring/`: a sortable comparison of all 32 teams, linked to each team's 2025 and 2026 game logs.
+- `/about/`: who makes the site, the NFL data credit and how to get in touch.
 
 Still coming are the desktop app, the features in `_src/data/claims.json`, player logs in the app and a real app screen. The social card uses a worked example. Pillow draws it with the site's palette and Geist font.
 
@@ -48,13 +49,13 @@ NFL pages also carry the nflverse credit and a CC BY 4.0 link. The checker reads
 
 The schedule CSV entry point is `schedule_rows()` in `_src/stats.py`. It retains only the job's 16 allowed fields, then returns completed regular-season rows for the requested season. No other CSV field is passed to a calculation or page. The source and read date are `NFL_SOURCE` and `NFL_READ` in that file. There is no network step.
 
-Every displayed game log uses the 2025 season. The team's median score, rounded up, sets three thresholds: that number and 7 points either side. Splits use the median threshold. The index uses 24 points for every team, so that column compares the same mark. Home and away are designated sides, including neutral venues.
+The 2025 median score, rounded up, sets three thresholds: that number and 7 points either side. Splits use the median threshold. The separate 2026 log uses completed regular-season games from `current_season_scores()`. It shows the count at the 2025 median mark, with a last-5 count when at least five games are in the log. The index uses 24 points for every team in both seasons. Home and away are designated sides, including neutral venues.
 
 Only the held-up-later search joins the previous 2024 regular season. It uses the team's final last-10 band, the median threshold and a 5-game horizon. It calls the existing `held_up()` function for one team. Under 15 later games, no score or range is shown. The threshold is chosen from the full 2025 season, so this is a description of stored results, not a test of a threshold chosen before that season. The 2026 season is excluded. January 2026 dates in a 2025 game log still belong to the 2025 season.
 
 Each team links to the two most recently faced distinct division opponents in its displayed log. The table on the index starts in name order and has keyboard-accessible column buttons. It remains readable without JavaScript.
 
-The NFL tests recount every game, trend and split, and independently walk the past spots. Detroit's average and 24-point count are recounted separately. Poison fixtures add fake unknown field values and completed 2026 games, then rebuild all pages and require unchanged output. Every new scoring test also runs against a deliberately broken input, restored in memory afterward. All pairs of team pages must stay below a 0.5 five-word shingle Jaccard score; each team versus every other HTML page must stay below 0.3. These checks use all words in main, including tables.
+The NFL tests recount every game, trend and split, and independently walk the past spots. Detroit's average and 24-point count are recounted separately. Poison fixtures add fake unknown field values and completed 2026 games to the earlier schedules file, then rebuild all pages and require unchanged output. Every new scoring test also runs against a deliberately broken input, restored in memory afterward. All pairs of team pages must stay below a 0.5 five-word shingle Jaccard score; each team versus every other HTML page must stay below 0.3. These checks use all words in main, including tables.
 
 ## Player yards shown versus later
 
@@ -91,5 +92,6 @@ The player tests verify the eligible set, slug collisions, metadata and every pa
 The site still uses https://bookbreaker.bet. `_src/build.py` has one `ORIGIN` constant for canonical, OG, sitemap,
 robots.txt, llms.txt and JSON-LD URLs. The launch build sets its own origin and draws its own social card.
 Update a page's sitemap date when its own content changes. The shared head and footer edits keep existing page dates.
+The Tuesday read sets the team and player page dates, including their indexes.
 The offline redirect generator, CSV contract, account steps and fallback limits are in [`_launch/README.md`](_launch/README.md).
 The saved `_launch/bulk-redirects.csv` is for review and later Cloudflare import. Nothing here changes DNS or enables redirects.

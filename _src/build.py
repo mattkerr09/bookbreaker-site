@@ -22,7 +22,7 @@ from nfl import index_body, team_body, team_report
 from nfl_players import player_body, player_index_body, player_reports, team_players
 from player_data import PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES
 from player_study import study
-from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, example, season_scores
+from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, current_season_scores, example, season_scores
 
 SITE = Path(__file__).resolve().parents[1]
 CSS = SITE / "style.css"
@@ -41,7 +41,7 @@ CRAWLERS = ("*", "Googlebot", "Bingbot", "Applebot", "GPTBot", "OAI-SearchBot", 
             "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot")
 # Dates are for changes to each page's own content.
 CORE_MODIFIED = {"/": "2026-11-30", "/pricing/": CHECKED_ISO, "/privacy/": CHECKED_ISO,
-                 f"/{checker.SLUG}/": PLAYER_2026_READ, "/support/": "2026-11-30"}
+                 f"/{checker.SLUG}/": PLAYER_2026_READ, "/support/": "2026-11-30", "/about/": "2026-11-30"}
 
 
 def e(s: str) -> str:
@@ -175,6 +175,7 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 </div>
 <div>
 <p class="foot-head">Company</p>
+<p><a href="/about/">About</a></p>
 <p><a href="{COMPANY_URL}">Made by Kerr &amp; Company</a></p>
 </div>
 </div>
@@ -201,8 +202,10 @@ def home_header(name: str) -> str:
 
 
 MAKER = "Matthew Kerr, a solo software maker in Grand Rapids, Michigan, through Kerr & Company."
+APP_STATUS = "BookBreaker is in development."
+NO_DOWNLOAD = "There is no download"
 COMING_QUESTIONS = (
-    ("Can I get BookBreaker now?", ("Not yet. BookBreaker is in development. There is no download and no launch date.",)),
+    ("Can I get BookBreaker now?", (f"Not yet. {APP_STATUS} {NO_DOWNLOAD} and no launch date.",)),
     ("Do I need an account?", (CLAIMS["local"]["text"],)),
     ("What does held up later mean?",
      ("It means counting later games after similar past rates, with rules that keep future scores out of the past spot choice.",
@@ -404,6 +407,17 @@ def support(name: str) -> str:
 </article>"""
 
 
+def about(name: str) -> str:
+    return f"""<article class="prose-page">
+<h1>About {e(name)}</h1>
+<p>{e(MAKER)}</p>
+<p>{e(APP_STATUS.replace(BASE_NAME, name))} {NO_DOWNLOAD}.</p>
+<ul>{nfl_credit()}</ul>
+<p>Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>
+<p><a href="/privacy/">Privacy</a> · <a href="/support/">Support</a></p>
+</article>"""
+
+
 def robots(origin: str) -> str:
     groups = "".join(f"User-agent: {bot}\nAllow: /\n\n" for bot in CRAWLERS)
     return groups + f"Sitemap: {origin}/sitemap.xml\n"
@@ -477,10 +491,11 @@ The individual player pages use their own logs for the later check. Their mark c
 - Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
 - [Privacy]({ORIGIN}/privacy/) covers the site's visit counts and the app's planned account and privacy details.
 - [Support]({ORIGIN}/support/) gives the email address and what to include when asking for help.
+- [About]({ORIGIN}/about/) names the maker and credits the NFL data.
 
 {len(SEARCH_PAGES)} guide pages answer the questions below with examples, methods or dated comparisons.
 
-{len(DATA_PAGES)} team scoring pages. The [NFL team scoring]({ORIGIN}/{NFL_INDEX['slug']}/) index compares teams using the same points mark. Its {len(DATA_PAGES) - 1} team pages give the season game logs, threshold cards, scores by game, splits and a later-games check for each team.
+{len(DATA_PAGES)} team scoring pages. The [NFL team scoring]({ORIGIN}/{NFL_INDEX['slug']}/) index compares 2025 and 2026 counts at the same 24-point mark. Its {len(DATA_PAGES) - 1} team pages give 2025 and 2026 game logs. The 2025 results include threshold cards, splits and a later-games check.
 
 {len(PLAYER_DATA_PAGES)} player stats pages. The [NFL player stats]({ORIGIN}/{PLAYER_INDEX['slug']}/) index lists players by position and links to {len(PLAYER_DATA_PAGES) - 1} game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
 
@@ -516,6 +531,7 @@ def main() -> None:
     render = partial(page, ground=colours["bg"])
     current, previous = season_scores(), season_scores(season=2024)
     reports = {team: team_report(games, previous[team]) for team, games in current.items()}
+    now = current_season_scores()
     players = player_reports()
     checker_data = checker.checker_data()
     checker_players = len(checker_data["players"])
@@ -536,6 +552,8 @@ def main() -> None:
         "privacy/index.html": render("/privacy/", "Privacy: BookBreaker",
                                      "What bookbreaker.bet counts and the planned app privacy details.", privacy()),
         "support/index.html": render("/support/", f"Support: {NAME}", f"How to get help with {NAME}.", support(NAME)),
+        "about/index.html": render("/about/", f"About {NAME}", f"Who makes {NAME} and where the NFL data comes from.",
+                                   about(NAME)),
         "404.html": render("/404.html", "Page not found: BookBreaker",
                            "BookBreaker is in development.", not_found(), index=False),
         "llms.txt": llms(x, checker_players),
@@ -551,13 +569,14 @@ def main() -> None:
         if config in SEARCH_PAGES:
             body = article(config, x)
         elif config == NFL_INDEX:
-            body = index_body(reports)
+            body = index_body(reports, now)
         elif config == PLAYER_INDEX:
             body = player_index_body(players)
         elif config in PLAYER_DATA_PAGES:
             body = player_body(config, players[config['player_id']])
         else:
-            body = team_body(config, reports[config['abbreviation']], team_players(config['abbreviation']))
+            code = config['abbreviation']
+            body = team_body(config, reports[code], now.get(code, []), team_players(code))
         files[f"{config['slug']}/index.html"] = render(f"/{config['slug']}/", config['title'], config['description'],
                                                       body, "search", [schema])
     for rel, text in files.items():

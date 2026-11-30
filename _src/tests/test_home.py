@@ -1,11 +1,10 @@
 """Test the generated home and reject deliberate breaks in memory."""
-from contextlib import redirect_stdout
 from decimal import Decimal
 from hashlib import sha256
-import io
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,6 +20,7 @@ from content import CLAIMS, FACTS
 from costs import annual_cost, planned_cost
 from page_rules import Document, Node, clean
 from pages import PLAYER_PAGES
+from stats import NFL_FILE
 
 
 def by_id(root, value):
@@ -202,15 +202,34 @@ class HomeTests(unittest.TestCase):
         broken = self.html.replace(f'</span>{value}</td>', '</span>$58.01</td>', 1)
         self.assert_break_fails(verify, self.html, broken)
 
-    def test_unrelated_pages_and_assets_rebuild_to_their_baseline_bytes(self):
+    def test_pages_and_assets_rebuild_to_baseline_bytes_for_the_same_read(self):
         baseline = json.loads((SOURCE / 'tests/fixtures/home-baseline.json').read_text())
+        read_date = baseline['read']
+        config = json.dumps({'dir': str(NFL_FILE.parent / f'nflverse-{read_date}'), 'read': read_date})
+        # Import the build in a fresh process so all cached dates and paths come from the archived read.
+        program = """
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
+source, output, config = sys.argv[1:]
+sys.path.insert(0, source)
+config_path = Path(source) / 'data/nfl_2026.json'
+read_text = Path.read_text
+with patch.object(Path, 'read_text', lambda path, *args, **kwargs:
+                  config if path == config_path else read_text(path, *args, **kwargs)):
+    import build
+build.SITE = Path(output)
+build.main()
+"""
         with tempfile.TemporaryDirectory() as folder:
             site = Path(folder)
-            with patch.object(build, 'SITE', site), redirect_stdout(io.StringIO()):
-                build.main()
+            built = subprocess.run([sys.executable, '-c', program, str(SOURCE), folder, config],
+                                   cwd=SITE, capture_output=True, text=True)
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
 
             def verify(read):
-                for path, digest in baseline.items():
+                for path, digest in baseline['sha256'].items():
                     self.assertEqual(sha256(read(site / path)).hexdigest(), digest, path)
 
             read = Path.read_bytes
