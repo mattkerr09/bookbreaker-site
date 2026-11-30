@@ -100,8 +100,11 @@ def floor_issues(published: dict[str, str]) -> list[str]:
                 fails.append(f"{rel}: missing or repeated support link in footer")
 
     home = published.get("index.html", "")
-    if (build.home_faq(NAME) + '\n<section class="sec" id="search-pages">') not in home:
-        fails.append("index.html: guide FAQ content or position is wrong")
+    faq_sections = re.findall(r'<section\b[^>]*\bid="(?:faq|questions|search-faq)"', home)
+    faq_lists = sum("faq" in classes.split() for classes in re.findall(r'<[^>]+\sclass="([^"]*)"', home))
+    if (len(faq_sections) != 1 or faq_lists != 1
+            or (build.home_faq(NAME) + '\n<section class="sec" id="search-pages">') not in home):
+        fails.append("index.html: FAQ count, content or position is wrong")
     try:
         schemas = [json.loads(s) for s in re.findall(r'<script type="application/ld\+json">(.*?)</script>', home, re.S)]
     except ValueError:

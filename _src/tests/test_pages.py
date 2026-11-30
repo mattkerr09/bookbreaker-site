@@ -48,7 +48,7 @@ class BuildAndPageTests(unittest.TestCase):
     def test_inventory_sitemap_llms_and_no_extra_pages(self):
         self.assertEqual(len(SEARCH_PAGES), 10)
         self.assertEqual(len(set(SEARCH_PATHS)), 10)
-        self.assertEqual(set(PUBLISHED), set(SEARCH_PATHS + DATA_PATHS + PLAYER_PATHS) | {'index.html', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'streak-checker/index.html', 'streak-checker/nfl.json', 'streak-checker/checker.js', '404.html', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
+        self.assertEqual(set(PUBLISHED), set(SEARCH_PATHS + DATA_PATHS + PLAYER_PATHS) | {'index.html', 'home.js', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'streak-checker/index.html', 'streak-checker/nfl.json', 'streak-checker/checker.js', '404.html', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
         actual = {str(p.relative_to(SITE)) for p in SITE.rglob('*.html')
                   if not any(part.startswith('.') for part in p.relative_to(SITE).parts)
                   and p.relative_to(SITE).parts[0] != '_src'}
@@ -72,8 +72,8 @@ class BuildAndPageTests(unittest.TestCase):
         self.assertFalse((SITE / 'guides').exists())
 
     def test_template_guides_links_and_shared_early_cta(self):
-        self.assertIn(cta(), read('index.html'))
         home = Document(read('index.html')).root
+        self.assertEqual([clean(a.text()) for a in home.all('a', attr='data-focus-checker')], ['Try the free checker'] * 3)
         home_lists = [n for n in home.all('main')[0].all('ul') if n.attrs.get('aria-label') == 'Guides']
         self.assertEqual(len(home_lists), 1)
         self.assertEqual(len(home_lists[0].all('a')), 13)

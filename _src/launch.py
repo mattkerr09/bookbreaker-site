@@ -38,6 +38,7 @@ BING = re.compile(r'<meta name="msvalidate\.01" content="[^"]*" />\n')
 
 def rename(text: str) -> str:
     text = text.replace(build.MARK, MARK)
+    text = text.replace(build.sized_mark(build.MARK), build.sized_mark(MARK))
     text = BING.sub('', text)
     return text.replace('bookbreaker.bet', DOMAIN).replace(build.BASE_NAME, NAME)
 

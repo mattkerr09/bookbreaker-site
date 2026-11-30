@@ -21,7 +21,7 @@ Without the yearly update, BookBreaker will keep every stat and tool it already 
 
 ## Free on the site today
 
-The free [Streak checker](https://bookbreaker.bet/streak-checker/) runs in your browser. It holds 667 NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from 2024 to 2026.
+The free [Streak checker](https://bookbreaker.bet/streak-checker/) runs in your browser, on the home page and on its own page. It holds 667 NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from 2024 to 2026.
 
 Choose a player, a yardage number and the last 5 or 10 games. The checker counts how often he reached the number, gives a Wilson range, and counts what came after similar runs in his own past games. It uses passing yards for quarterbacks, rushing yards for running backs and receiving yards for wide receivers and tight ends, based on the latest recorded position.
 
@@ -54,7 +54,7 @@ The individual player pages use their own logs for the later check. Their mark c
 
 5 main pages:
 
-- [Home](https://bookbreaker.bet/) shows the app plan, a team-points example and questions covered by the guides.
+- [Home](https://bookbreaker.bet/) shows the app plan, the free checker, computed examples, dated price comparisons and questions covered by the guides.
 - [Price](https://bookbreaker.bet/pricing/) gives the planned licence, optional updates and totals with and without those updates.
 - Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
 - [Privacy](https://bookbreaker.bet/privacy/) covers the site's visit counts and the app's planned account and privacy details.

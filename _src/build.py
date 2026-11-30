@@ -13,18 +13,21 @@ from pathlib import Path
 
 from articles import ARTICLE_BODIES
 import checker
+import home_content
 import og
-from content import CLAIMS, FACTS, NFL_LICENSE_LABEL, cell, claim, cta, guide_links, nfl_credit, table
-from pages import (DATA_PAGES, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PUBLISHED_ISO, SEARCH_PAGES, SITE_CHECKED,
-                   SITE_CHECKED_ISO)
+from content import CLAIMS, FACTS, NFL_LICENSE_LABEL, cell, claim, cta, guide_links, nfl_credit, source_shown, table
+from pages import (DATA_PAGES, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PAGES, PUBLISHED_ISO, SEARCH_PAGES,
+                   SITE_CHECKED, SITE_CHECKED_ISO)
 from nfl import index_body, team_body, team_report
 from nfl_players import player_body, player_index_body, player_reports, team_players
 from player_data import PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES
+from player_study import study
 from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, example, season_scores
 
 SITE = Path(__file__).resolve().parents[1]
 CSS = SITE / "style.css"
 ICON_SOURCE = SITE / "icon-512.png"
+HOME_SCRIPT = SITE / "home.js"
 BASE_NAME = "BookBreaker"
 NAME = BASE_NAME
 ORIGIN = "https://bookbreaker.bet"
@@ -49,6 +52,11 @@ MARK = ('<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearG
         ' y2="1"><stop offset="0" stop-color="#8b89ff"/><stop offset="1" stop-color="#4341e6"/></linearGradient></defs>'
         '<rect width="64" height="64" rx="14" fill="url(#bbTile)"/><path d="M22 9h14a11 11 0 010 22H22z" fill="#fff"/>'
         '<path d="M17 34h17a11 11 0 010 22H17z" fill="#fff"/></svg>')
+
+
+def sized_mark(mark: str) -> str:
+    return mark.replace('<svg ', '<svg width="32" height="32" ', 1)
+
 
 EXTRA_CSS = """
 .trend{max-width:30rem;margin:2.2rem auto 0;text-align:left;background:var(--card);border:1px solid var(--rule);
@@ -103,6 +111,17 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
                if path == '/does-a-player-streak-hold-up/' or path.startswith('/nfl-player-stats/') else claim("desktop"))
     ld = "".join(f'<script type="application/ld+json">{json.dumps(x)}</script>\n' for x in (jsonld or []))
     robots = "" if index else '<meta name="robots" content="noindex">\n'
+    is_home = body_class == "home"
+    home_fonts = ('<link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>\n'
+                  if is_home else '')
+    analytics = '<script defer data-domain="bookbreaker.bet" src="https://plausible.io/js/script.js"></script>'
+    assets = (
+        f'<script src="/{checker.SLUG}/checker.js" defer></script>\n<script src="/home.js" defer></script>\n'
+        if is_home else f'<style>{EXTRA_CSS}</style>\n'
+    ) + analytics
+    header = (home_header(NAME) if is_home else
+              f'<header><nav><a class="brand" href="/">{MARK}BookBreaker</a><span class="links"><a href="/#what">The plan</a>'
+              '<a href="/pricing/">Price</a><a href="/#questions">Questions</a></span></nav></header>')
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -127,12 +146,11 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<style>{EXTRA_CSS}</style>
-<script defer data-domain="bookbreaker.bet" src="https://plausible.io/js/script.js"></script>
+{home_fonts}<link rel="stylesheet" href="/style.css">
+{assets}
 {ld}</head>
 <body class="{e(body_class)}">
-<header><nav><a class="brand" href="/">{MARK}BookBreaker</a><span class="links"><a href="/#what">The plan</a><a href="/pricing/">Price</a><a href="/#questions">Questions</a></span></nav></header>
+{header}
 <main>
 {body}
 </main>
@@ -163,30 +181,64 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 <p class="foot-fine">Not affiliated with the NBA, NFL, MLB or NHL, or with any team. Names and statistics only. Checked
 <time datetime="{CHECKED_ISO}">{CHECKED}</time>.</p>
 </footer>
-{REVEAL}
+{'' if is_home else REVEAL}
 </body>
 </html>
 """
 
-def guide_faq_entries(name: str) -> list[tuple[str, str, str, str]]:
-    return [(p["title"].replace(BASE_NAME, name), p["answer"].replace(BASE_NAME, name),
-             p["slug"], p.get("link_title", p["title"]).replace(BASE_NAME, name)) for p in SEARCH_PAGES]
+def home_header(name: str) -> str:
+    links = ''.join(f'<a href="#{target}">{label}</a>' for target, label in (
+        ('how', 'How it works'), ('free-checker', 'Free checker'), ('compare', 'Compare'),
+        ('price', 'Price'), ('faq', 'Questions'),
+    ))
+    return f"""<header><nav aria-label="Main navigation">
+<a class="brand" aria-label="{e(name)} home" href="/">{sized_mark(MARK)}<span>{e(name)}</span></a>
+<div class="links home-nav-links">{links}</div>
+<a class="btn primary cta-nav" href="#free-checker" data-focus-checker>Try the free checker</a>
+<details class="home-menu"><summary aria-label="Menu">{home_content.icon('menu')}</summary>
+<div class="home-menu-links">{links}</div></details>
+</nav></header>"""
+
+
+MAKER = "Matthew Kerr, a solo software maker in Grand Rapids, Michigan, through Kerr & Company."
+COMING_QUESTIONS = (
+    ("Can I get BookBreaker now?", ("Not yet. BookBreaker is in development. There is no download and no launch date.",)),
+    ("Do I need an account?", (CLAIMS["local"]["text"],)),
+    ("What does held up later mean?",
+     ("It means counting later games after similar past rates, with rules that keep future scores out of the past spot choice.",
+      CLAIMS["held"]["text"])),
+    ("What happens after the first year?", (CLAIMS["price"]["text"], CLAIMS["keep"]["text"])),
+    ("Are these player results?", (CLAIMS["player-data"]["text"],)),
+    ("Who makes it?", (f"{MAKER} Email {EMAIL}.",)),
+)
+
+
+def home_faq_entries(name: str) -> list[tuple[str, tuple[str, ...], str, str]]:
+    return (
+        [(question.replace(BASE_NAME, name), tuple(p.replace(BASE_NAME, name) for p in answer), '', '')
+         for question, answer in COMING_QUESTIONS] +
+        [(p["title"].replace(BASE_NAME, name), (p["answer"].replace(BASE_NAME, name),),
+          p["slug"], p.get("link_title", p["title"]).replace(BASE_NAME, name)) for p in SEARCH_PAGES]
+    )
 
 
 def home_faq(name: str) -> str:
-    questions = "\n".join(
-        f'<details><summary>{e(title)}</summary><p>{e(answer)}</p>'
-        f'<p><a href="/{slug}/">{e(link_title)}</a></p></details>'
-        for title, answer, slug, link_title in guide_faq_entries(name)
-    )
-    return ('<section class="sec" id="search-faq"><div class="sec-head"><h2>Questions about sports stats</h2></div>\n'
-            f'<div class="faq">\n{questions}\n</div>\n</section>')
+    questions = []
+    for title, answer, slug, link_title in home_faq_entries(name):
+        paragraphs = ''.join(f'<p>{e(p)}</p>' for p in answer)
+        paragraphs = paragraphs.replace(f'Email {EMAIL}.', f'Email <a href="mailto:{EMAIL}">{EMAIL}</a>.')
+        link = f'<p class="home-faq-link"><a href="/{slug}/">{e(link_title)}</a></p>' if slug else ''
+        questions.append(f'<details><summary>{e(title)}</summary><div class="home-faq-answer">'
+                         f'{paragraphs}</div>{link}</details>')
+    return ('<section class="sec" id="faq"><div class="sec-head"><h2 id="questions">Questions</h2></div>\n'
+            '<div class="faq">\n' + '\n'.join(questions) + '\n</div>\n</section>')
 
 
 def home_jsonld(origin: str, name: str) -> list[dict]:
     company = {"@type": "Organization", "name": "Kerr & Company", "url": COMPANY_URL}
-    questions = [{"@type": "Question", "name": title, "acceptedAnswer": {"@type": "Answer", "text": answer}}
-                 for title, answer, _, _ in guide_faq_entries(name)]
+    questions = [{"@type": "Question", "name": title,
+                  "acceptedAnswer": {"@type": "Answer", "text": " ".join(answer)}}
+                 for title, answer, _, _ in home_faq_entries(name)]
     return [{"@context": "https://schema.org", **item} for item in [
         company,
         {"@type": "WebSite", "name": name, "url": origin + "/"},
@@ -195,64 +247,99 @@ def home_jsonld(origin: str, name: str) -> list[dict]:
     ]]
 
 
-def home(x: dict) -> str:
-    bars = "".join(f'<i class="{"y" if b else ""}" title="{"reached" if b else "not reached"}"></i>' for b in x["bars"])
-    return f"""<section class="hero">
-<h1>How often did it really happen?</h1>
+def home(x: dict, data: dict, game_count: int) -> str:
+    players = data["players"]
+    page_names = {p["name"] for p in PLAYER_PAGES}
+    start = next((p for p in players if p['n'] == 'Josh Allen' and p['n'] in page_names),
+                 next(p for p in players if p['n'] in page_names))
+    checks = ''.join(f'<li>{home_content.icon("check", 18)}{label}</li>' for label in (
+        'Game count on every result', 'A range beside each rate', 'Checks later games', 'Public data from nflverse',
+    ))
+    logs = next(p for p in SEARCH_PAGES if p["slug"] == "free-nba-player-game-logs")
+    logs_fact = FACTS["nba-logs"]
+    log_date = logs_fact["readAt"]
+    buttons, button_block = home_content.buttons(), home_content.button_block(len(players))
+    return f"""<section class="home-hero" id="hero">
+<div class="home-glow" aria-hidden="true"></div>
+<div class="home-hero-head">
+<p class="home-pill">In development for Mac and Windows</p>
+<p class="home-eyebrow">Sports statistics app for Mac and Windows</p>
+<h1>How often did it really happen?<br><span>See the games behind any streak.</span></h1>
+</div>
+<div class="home-hero-grid">
+<div class="home-hero-copy">
 <p class="lede">Start with the games behind a rate. Read how often the number was reached, how many games were counted,
-and how much doubt remains. A separate check of later games can show what followed similar past rates.</p>
-{cta()}
-<div class="trend reveal" aria-label="An example from Detroit's 2025 season, not an app screen">
-<div class="trend-top"><span class="trend-q">{x['team']}, {x['line']} or more points</span><span class="trend-n">{x['n']} games</span></div>
-<div class="trend-big">{x['k']} of {x['n']}<small>{x['pct']}%</small></div>
-<div class="trend-range">Wilson 95% range: {x['lo']}% to {x['hi']}%. Last 10 games: {x['last_k']} of {x['last_n']}.</div>
-<div class="trend-bars" aria-hidden="true">{bars}</div>
-<div class="trend-held">
-<div><small>First {x['first_n']} games</small><b>{x['first_k']} of {x['first_n']} · {x['first_pct']}%</b></div>
-<div><small>The {x['after_n']} games after</small><b>{x['after_k']} of {x['after_n']} · {x['after_pct']}%</b></div>
+and how much doubt remains.</p>
+<p>I’m {e(MAKER)}</p>
+{buttons}
+{button_block}
 </div>
-<p class="trend-src">A team example from Detroit's 2025 regular season. Computed from
-<a href="{e(NFL_SOURCE)}">nflverse's schedules file</a>, read {NFL_READ}. The small split above compares the first games
-with the rest of the season. It is not the held-up-later method.</p>
+{checker.compact_body(start, start['m'], checker.WINDOWS[-1], data['read'])}
 </div>
 </section>
-<section class="sec" id="what">
-<div class="sec-head"><span class="kicker">The plan</span><h2>Counts, ranges and a later check</h2>
-<p>BookBreaker is in development. These are planned features. The card above is built for this site from local team data.</p></div>
-<div class="explain">
-<div class="ex reveal"><h3>The games behind the rate</h3>{claim('counts')}</div>
-<div class="ex reveal"><h3>The window you choose</h3>{claim('filters')}</div>
-<div class="ex reveal"><h3>Held up later</h3>{claim('held')}</div>
+<section id="trust" aria-label="What the checker shows"><ul>{checks}</ul></section>
+<section class="sec reveal" id="examples">
+<div class="sec-head"><h2>See the counts behind the streaks</h2>
+<p>These are results computed for this site from past games. They are not app screens.</p></div>
+<div class="home-grid">
+{home_content.team_example(x)}
+{home_content.player_examples(players, data['read'])}
 </div>
-{claim('leagues')}{claim('player-data')}
+<div class="sources home-data-credit"><ul>{nfl_credit()}</ul></div>
 </section>
-<section class="sec" id="yours">
-<div class="sec-head"><span class="kicker">On your computer</span><h2>Your history, kept locally</h2></div>
-<div class="explain">
-<div class="ex reveal"><h3>No sign-in planned</h3>{claim('local')}</div>
-<div class="ex reveal"><h3>The last update</h3>{claim('offline')}</div>
-</div>
+<section class="sec reveal home-callout" id="game-logs">
+<h2>Why not just read the league’s game log?</h2>
+<p>{e(logs["answer"])}</p>
+<p class="home-note">{e(source_shown(logs_fact['source']))}. Read <time datetime="{e(log_date)}">{e(log_date.split('T')[0])}</time>.
+<a href="/{e(logs['slug'])}/">Read the game-log guide</a>.</p>
 </section>
-<section class="sec" id="price">
-<div class="sec-head"><span class="kicker">Planned price</span><h2>Pay once for the app</h2>
-{claim('price')}{claim('keep')}</div>
+<section class="sec reveal" id="what">
+<div class="sec-head"><h2>What’s planned for the app</h2></div>
+<div class="home-grid">{home_content.features()}</div>
 </section>
-<section class="sec" id="questions">
-<div class="sec-head"><span class="kicker">Questions</span><h2>Before it comes out</h2></div>
-<div class="faq">
-<details><summary>Can I get BookBreaker now?</summary><p>Not yet. BookBreaker is in development. There is no download and no launch date.</p></details>
-<details><summary>Do I need an account?</summary>{claim('local')}</details>
-<details><summary>What does held up later mean?</summary><p>It means counting later games after similar past rates, with rules that keep future scores out of the past spot choice.</p>{claim('held')}</details>
-<details><summary>What happens after the first year?</summary>{claim('price')}{claim('keep')}</details>
-<details><summary>Are these player results?</summary>{claim('player-data')}</details>
-<details><summary>Who makes it?</summary><p>Matthew Kerr, a solo software maker in Grand Rapids, Michigan, through Kerr &amp; Company. Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</p></details>
-</div>
+<section class="sec reveal" id="how">
+<div class="sec-head"><h2>How the checker works</h2></div>
+<ol class="home-grid home-steps">{home_content.steps()}</ol>
+</section>
+<section class="sec reveal" id="proof">
+<div class="sec-head"><h2>Measured, not claimed</h2>
+<p>We counted what the player runs showed, then counted the games that followed.</p></div>
+<div class="home-grid home-metrics">{home_content.proof(study(), game_count)}</div>
+{home_content.proof_method()}
+</section>
+<section class="sec reveal" id="compare">
+<div class="sec-head"><h2>Compare prices and features</h2></div>
+{home_content.comparison(NAME)}
+</section>
+<section class="sec reveal home-callout" id="limits">
+<h2>Plain facts about {e(NAME)}</h2>
+<ul class="home-limits">
+<li>There is no download or launch date yet.</li>
+<li>{claim('desktop')}</li>
+<li>{claim('leagues')}</li>
+<li>The counts describe past games. They do not say what happens next.</li>
+</ul>
+</section>
+<section class="sec reveal" id="price">
+<div class="sec-head"><h2>Pay once for the app</h2></div>
+<article class="home-card home-price-card">
+<h3>Planned price</h3>
+{claim('price')}{claim('keep')}
+<p>The browser checker is free today.</p>
+</article>
+<h3 class="home-cost-title">What it would cost over time</h3>
+<p class="home-note">Rival prices were read on <time datetime="{e(CHECKED_ISO)}">{e(CHECKED)}</time>.
+Totals assume the listed annual prices and renewals stay the same.</p>
+<div class="home-grid home-costs">{home_content.cost_bars(NAME)}</div>
 </section>
 {home_faq(NAME)}
-<section class="sec" id="search-pages"><div class="sec-head"><h2>Guides</h2>
-<p>Start with the question you came to answer.</p></div>{guide_links(cards=True)}</section>
-<section class="sources"><h2>Sources</h2><ul>{nfl_credit()}</ul></section>
-"""
+<section class="sec" id="search-pages"><div class="sec-head"><h2>Start from what you have</h2></div>
+{guide_links(cards=True)}</section>
+<section class="sec reveal home-final" id="final">
+<h2>Count the games.</h2>
+{buttons}
+{button_block}
+</section>"""
 
 
 def privacy() -> str:
@@ -355,7 +442,7 @@ def llms(x: dict, checker_players: int) -> str:
 
 ## Free on the site today
 
-The free [Streak checker]({ORIGIN}/{checker.SLUG}/) runs in your browser. It holds {checker_players} NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from {checker.SEASONS[0]} to {checker.SEASONS[-1]}.
+The free [Streak checker]({ORIGIN}/{checker.SLUG}/) runs in your browser, on the home page and on its own page. It holds {checker_players} NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from {checker.SEASONS[0]} to {checker.SEASONS[-1]}.
 
 Choose a player, a yardage number and the last {checker.WINDOWS[0]} or {checker.WINDOWS[1]} games. The checker counts how often he reached the number, gives a Wilson range, and counts what came after similar runs in his own past games. It uses passing yards for quarterbacks, rushing yards for running backs and receiving yards for wide receivers and tight ends, based on the latest recorded position.
 
@@ -385,7 +472,7 @@ The individual player pages use their own logs for the later check. Their mark c
 
 {len(CORE_MODIFIED)} main pages:
 
-- [Home]({ORIGIN}/) shows the app plan, a team-points example and questions covered by the guides.
+- [Home]({ORIGIN}/) shows the app plan, the free checker, computed examples, dated price comparisons and questions covered by the guides.
 - [Price]({ORIGIN}/pricing/) gives the planned licence, optional updates and totals with and without those updates.
 - Streak checker, linked above, is the free tool for entering a yardage number and checking recent and later games.
 - [Privacy]({ORIGIN}/privacy/) covers the site's visit counts and the app's planned account and privacy details.
@@ -432,10 +519,13 @@ def main() -> None:
     players = player_reports()
     checker_data = checker.checker_data()
     checker_players = len(checker_data["players"])
+    game_count = len({game["id"] for games in current.values() for game in games})
     files = {
         "index.html": render("/", "BookBreaker: sports stats with the game count behind every trend",
-                             "BookBreaker is in development for Mac and Windows. Planned player and team stats with game counts, ranges and a later-games check.",
-                             home(x), "home", home_jsonld(ORIGIN, NAME)),
+                             f"{NAME} is in development for Mac and Windows. {CLAIMS['price']['text']} "
+                             "Try the free NFL streak checker today.",
+                             home(x, checker_data, game_count), "home", home_jsonld(ORIGIN, NAME)),
+        "home.js": HOME_SCRIPT.read_text(),
         "pricing/index.html": render("/pricing/", "BookBreaker price: $39 once, then optional $19 a year",
                                      "BookBreaker's planned price: $39 once with 12 months of new games, then an optional "
                                      "$19 a year. In development; no checkout yet.", pricing()),
@@ -472,8 +562,10 @@ def main() -> None:
                                                       body, "search", [schema])
     for rel, text in files.items():
         out = SITE / rel
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(text)
+        data = text.encode("utf-8")
+        if not out.is_file() or out.read_bytes() != data:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(data)
     og.draw_card(SITE / "og.png", NAME, colours)
     og.draw_icon(ICON_SOURCE, SITE / "icon-192.png")
     print(f"built {len(files) + 2} files; example {x['team']} {x['k']}/{x['n']} at {x['line']}+")

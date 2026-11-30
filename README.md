@@ -8,6 +8,10 @@ The website for BookBreaker, a planned sports statistics app for Mac and Windows
 - Deploy: GitHub Pages from `main`, with CNAME bookbreaker.bet. A push is live only when Pages reports the build for that
   commit and the live page shows it.
 
+The home page includes the free NFL streak checker. The build puts a real example in the page, so it is readable without
+JavaScript. The home and full checker use the same browser code. The home loads the player file when someone first uses
+the controls. The full checker loads it when the page opens.
+
 BookBreaker will show statistics and trends. The site for the old product is in this repo's history at 272aa076; the
 reasons it was removed are in ~/ops/research/bookbreaker-site-rewrite-2026-11-20.md.
 

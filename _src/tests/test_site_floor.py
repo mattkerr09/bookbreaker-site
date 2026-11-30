@@ -22,13 +22,17 @@ import build
 import check
 import og
 from content import CLAIMS, FACTS, NFL_LICENSE_LABEL
-from page_rules import Document, clean
+from page_rules import Document, Node, clean
 from pages import DATA_PAGES, PLAYER_DATA_PAGES, PUBLISHED, SEARCH_PAGES
 
 
 def sitemap_dates(text):
     ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
     return {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in ET.fromstring(text)}
+
+
+def text_content(node):
+    return ''.join(text_content(child) if isinstance(child, Node) else child for child in node.children)
 
 
 class SiteFloorTests(unittest.TestCase):
@@ -119,20 +123,32 @@ class SiteFloorTests(unittest.TestCase):
                                  ('sizes="192x192"', 'sizes="512x512"', '192x192 icon link')]:
             self.assert_rejected('index.html', home.replace(good, bad, 1), issue)
 
-    def test_home_guide_faq_matches_the_schema_and_links(self):
+    def test_single_home_faq_matches_the_schema_and_links(self):
         home = self.published['index.html']
         doc = Document(home).root
         main, = doc.all('main')
         sections = [s.attrs.get('id') for s in main.all('section')]
-        self.assertEqual(sections.index('search-faq') + 1, sections.index('search-pages'))
-        faq, = [s for s in main.all('section') if s.attrs.get('id') == 'search-faq']
+        self.assertEqual(sections.index('faq') + 1, sections.index('search-pages'))
+        faq, = [s for s in main.all('section') if s.attrs.get('id') in ('faq', 'questions', 'search-faq')]
         rows = []
         for detail in faq.all('details'):
             title, = detail.all('summary')
-            answer, link_paragraph = detail.all('p')
-            link, = link_paragraph.all('a')
-            rows.append((clean(title.text()), clean(answer.text()), link.attrs['href']))
-        self.assertEqual(rows, [(p['title'], p['answer'], f'/{p["slug"]}/') for p in SEARCH_PAGES])
+            answer, = detail.classes('home-faq-answer')
+            links = [a.attrs['href'] for p in detail.classes('home-faq-link') for a in p.all('a')]
+            text = ' '.join(clean(text_content(p)) for p in answer.all('p'))
+            rows.append((clean(title.text()), text, links))
+        self.assertEqual(rows, [
+            ('Can I get BookBreaker now?', 'Not yet. BookBreaker is in development. There is no download and no launch date.', []),
+            ('Do I need an account?', CLAIMS['local']['text'], []),
+            ('What does held up later mean?',
+             'It means counting later games after similar past rates, with rules that keep future scores out of the past spot choice. '
+             + CLAIMS['held']['text'], []),
+            ('What happens after the first year?', CLAIMS['price']['text'] + ' ' + CLAIMS['keep']['text'], []),
+            ('Are these player results?', CLAIMS['player-data']['text'], []),
+            ('Who makes it?', 'Matthew Kerr, a solo software maker in Grand Rapids, Michigan, through Kerr & Company. '
+             f'Email {build.EMAIL}.', []),
+            *[(p['title'], p['answer'], [f'/{p["slug"]}/']) for p in SEARCH_PAGES],
+        ])
         schemas = [json.loads(s.text()) for s in doc.all('script') if s.attrs.get('type') == 'application/ld+json']
         company = {'@type': 'Organization', 'name': 'Kerr & Company', 'url': 'https://kerrandcompanyholdings.com/'}
         context = {'@context': 'https://schema.org'}
@@ -148,7 +164,14 @@ class SiteFloorTests(unittest.TestCase):
         self.assertEqual([a.attrs['href'] for a in doc.all('a') if a.attrs['href'] == company['url']], [company['url']])
         answer = SEARCH_PAGES[0]['answer']
         self.assert_rejected('index.html', home.replace(json.dumps(answer), '"Different answer."', 1), 'JSON-LD')
-        self.assert_rejected('index.html', home.replace(f'<p>{answer}</p>', '<p>Different answer.</p>', 1), 'guide FAQ')
+        self.assert_rejected('index.html', home.replace(f'<p>{answer}</p>', '<p>Different answer.</p>', 1), 'FAQ count')
+        faq_source = build.home_faq(build.NAME)
+        self.assert_rejected('index.html', home.replace(faq_source, faq_source + '\n' + faq_source), 'FAQ count')
+        extra = '<section><h2>More questions</h2><div class="faq"><details><summary>Why?</summary></details></div></section>'
+        self.assert_rejected('index.html', home.replace('</main>', extra + '</main>'), 'FAQ count')
+        moved = home.replace(faq_source, '').replace('<section class="sec reveal home-final"', faq_source +
+                                                     '\n<section class="sec reveal home-final"')
+        self.assert_rejected('index.html', moved, 'position')
 
     def test_llms_covers_the_guides_plans_tool_methods_and_sources(self):
         text = self.published['llms.txt']

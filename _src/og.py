@@ -1,4 +1,5 @@
 """Draw the social card from the site's local palette and type."""
+import io
 import re
 from pathlib import Path
 
@@ -28,6 +29,14 @@ def font(size: int, weight: int) -> ImageFont.FreeTypeFont:
     return face
 
 
+def save_png(image: Image.Image, path: Path) -> None:
+    with io.BytesIO() as buffer:
+        image.save(buffer, format="PNG", optimize=True)
+        data = buffer.getvalue()
+    if not path.is_file() or path.read_bytes() != data:
+        path.write_bytes(data)
+
+
 def draw_card(path: Path, name: str, colours: dict[str, str]) -> None:
     image = Image.new("RGB", SIZE, colours["bg"])
     draw = ImageDraw.Draw(image)
@@ -44,12 +53,12 @@ def draw_card(path: Path, name: str, colours: dict[str, str]) -> None:
         x = 116 + i * 98
         draw.rounded_rectangle((x, 488, x + 86, 514), radius=6,
                                fill=colours["accent-hi"] if i < reached else colours["card-2"])
-    image.save(path, optimize=True)
+    save_png(image, path)
 
 
 def draw_icon(source: Path, target: Path) -> None:
     with Image.open(source) as icon:
-        icon.resize((192, 192), Image.Resampling.LANCZOS).save(target, optimize=True)
+        save_png(icon.resize((192, 192), Image.Resampling.LANCZOS), target)
 
 
 if __name__ == "__main__":

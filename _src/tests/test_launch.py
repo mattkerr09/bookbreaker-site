@@ -18,6 +18,7 @@ import launch  # noqa: E402
 import og  # noqa: E402
 from build import NAME as CURRENT_NAME, ORIGIN  # noqa: E402
 from pages import PUBLISHED  # noqa: E402
+from page_rules import Document, clean  # noqa: E402
 
 
 class LaunchBuildTests(unittest.TestCase):
@@ -37,15 +38,30 @@ class LaunchBuildTests(unittest.TestCase):
         self.assertIn('Sitemap: https://streakgauge.com/sitemap.xml', (self.out / 'robots.txt').read_text())
 
     def test_name_origin_and_analytics_moved(self):
-        home = (self.out / 'index.html').read_text()
+        page = self.out / 'index.html'
+        home = page.read_text()
         self.assertIn('<link rel="canonical" href="https://streakgauge.com/">', home)
-        self.assertIn('data-domain="streakgauge.com"', home)
-        self.assertIn('>Streakgauge</a>', home.replace(launch.MARK, ''))
+        self.assertIn('data-domain="streakgauge.com"', (self.out / 'support/index.html').read_text())
+        brand, = Document(home).root.classes('brand')
+        self.assertEqual(clean(brand.text()), launch.NAME)
         self.assertNotIn('msvalidate.01', home)
-        self.assertIn(launch.MARK, home)
+        self.assertIn(launch.build.sized_mark(launch.MARK), home)
+        self.assertIn(f'Plain facts about {launch.NAME}', home)
+        self.assertIn(f'Can I get {launch.NAME} now?', home)
+        self.assertEqual((self.out / 'home.js').read_text(), launch.build.HOME_SCRIPT.read_text())
         llms = (self.out / 'llms.txt').read_text()
         self.assertTrue(llms.startswith('# Streakgauge'))
         self.assertIn('(https://streakgauge.com/pricing/)', llms)
+        read_text = Path.read_text
+
+        def old_home_name(path, *args, **kwargs):
+            if path == page:
+                return home.replace(f'Plain facts about {launch.NAME}', f'Plain facts about {CURRENT_NAME}')
+            return read_text(path, *args, **kwargs)
+
+        with patch.object(Path, 'read_text', old_home_name):
+            self.assertTrue(any(f.startswith('index.html: old name') for f in launch.gate(self.out)))
+        self.assertEqual(launch.gate(self.out), [])
 
     def test_crawler_and_card_use_the_launch_brand(self):
         robots = self.out / 'robots.txt'

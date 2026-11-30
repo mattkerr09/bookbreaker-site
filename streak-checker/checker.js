@@ -39,32 +39,28 @@
   }
   if (typeof module !== 'undefined') { module.exports = {band: band, wilson: wilson, heldUp: heldUp, check: check}; return; }
 
-  var root = document.getElementById('checker');
-  var data = null;
-  var form = root.querySelector('form');
-  var who = root.querySelector('#who'), line = root.querySelector('#line'), win = root.querySelector('#win');
-  var out = root.querySelector('#result'), list = root.querySelector('#players');
   function label(p) { return p.n + ' · ' + p.p + ' · ' + p.t; }
-  function find() {
-    var text = who.value.trim().toLowerCase();
-    if (!data || !text) return null;
-    var exact = data.players.filter(function (p) { return label(p).toLowerCase() === text; });
-    if (exact.length) return exact[0];
-    var named = data.players.filter(function (p) { return p.n.toLowerCase() === text; });
-    return named.length ? named[named.length - 1] : null;
-  }
-  function day(n) {
-    var d = new Date(data.epoch + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
-    return d.toISOString().slice(0, 10);
-  }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
-  function render() {
-    var p = find();
-    if (!p) { out.innerHTML = '<p>Choose a player from the list.</p>'; return; }
-    if (document.activeElement !== line && !line.dataset.touched) line.value = p.m;
-    var t = parseInt(line.value, 10);
-    if (!(t >= 0)) { out.innerHTML = '<p>Type a whole number of yards, 0 or more.</p>'; return; }
-    var w = parseInt(win.value, 10), r = check(p, t, w);
+
+  function renderCompact(p, t, r) {
+    var bars = p.g.slice(-r.n).map(function (g) { return '<i class="' + (g[2] >= t ? 'y' : '') + '"></i>'; }).join('');
+    var bandLabel = BANDS[r.band];
+    bandLabel = bandLabel[0].toUpperCase() + bandLabel.slice(1);
+    var later = r.tooFew ? 'Too few past spots to tell' : r.x + ' of ' + r.y;
+    var laterRange = r.tooFew ? r.y + ' later games. This check needs ' + MIN_LATER + '.'
+      : 'Range ' + range(r.x, r.y) + '.';
+    return '<h3 class="home-result-title">' + esc(p.n) + ', ' + t + '+ ' + esc(p.s) + '</h3>' +
+      '<div class="home-result-grid"><div><p>Recent games</p><strong class="home-result-count">' + r.k + ' of ' + r.n +
+      '</strong><p>Range ' + range(r.k, r.n) + '.</p><div class="trend-bars home-result-bars" aria-hidden="true">' +
+      bars + '</div></div><div><p>After similar past runs</p><strong class="home-result-later">' + later +
+      '</strong><p>' + laterRange + '</p><p class="home-band">' + bandLabel + ' band</p></div></div>';
+  }
+
+  function renderFull(p, t, r, data) {
+    function day(n) {
+      var d = new Date(data.epoch + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+      return d.toISOString().slice(0, 10);
+    }
     var rows = p.g.slice(-r.n).map(function (g) {
       return '<tr><td>' + day(g[0]) + '</td><td>' + esc(data.teams[g[1]]) + '</td><td>' + g[2] + '</td><td>' +
         (g[2] >= t ? 'Yes' : 'No') + '</td></tr>';
@@ -74,23 +70,83 @@
         r.y + ' later games; the check needs 15.</p>'
       : '<p>After past runs in the same band (' + BANDS[r.band] + '), he reached ' + t + '+ in <strong>' + r.x + ' of ' +
         r.y + '</strong> later games (up to 5 after each past run). Wilson 95% range: ' + range(r.x, r.y) + '. Past spots: ' + r.spots + '.</p>';
-    out.innerHTML = '<div class="checker-card"><h2>' + esc(p.n) + ', ' + t + '+ ' + esc(p.s) + '</h2>' +
+    return '<div class="checker-card"><h2>' + esc(p.n) + ', ' + t + '+ ' + esc(p.s) + '</h2>' +
       '<p class="checker-big">' + r.k + ' of ' + r.n + '</p><p>His latest ' + r.n + ' played games (data read ' +
       esc(data.read) + '). Wilson 95% range: ' + range(r.k, r.n) + '.</p><h3>Did runs like this hold?</h3>' + held +
       '<h3>The games counted</h3><table><caption>' + esc(p.n) + ': last ' + r.n + ' games</caption><thead><tr>' +
       '<th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Yards</th><th scope="col">Reached ' + t +
       '+</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
-  fetch('/streak-checker/nfl.json').then(function (r) { return r.json(); }).then(function (d) {
-    data = d;
-    list.innerHTML = d.players.map(function (p) { return '<option value="' + esc(label(p)) + '"></option>'; }).join('');
-    root.querySelector('.checker-status').textContent = d.players.length + ' players loaded. Data read ' + d.read + '.';
-    var start = d.players.filter(function (p) { return p.n === 'Justin Jefferson'; })[0] || d.players[0];
-    who.value = label(start);
-    render();
-  });
-  line.addEventListener('input', function () { line.dataset.touched = '1'; render(); });
-  who.addEventListener('change', function () { delete line.dataset.touched; render(); });
-  win.addEventListener('change', render);
-  form.addEventListener('submit', function (event) { event.preventDefault(); render(); });
+
+  function mount(root, compact) {
+    var data = null;
+    var pending = null, needsResult = !compact;
+    var form = root.querySelector('form');
+    var who = root.querySelector(compact ? '[data-player]' : '#who');
+    var line = root.querySelector(compact ? '[data-line]' : '#line');
+    var win = root.querySelector(compact ? '[data-window]' : '#win');
+    var out = root.querySelector(compact ? '[data-result]' : '#result');
+    var list = form.querySelector('datalist');
+    var status = root.querySelector(compact ? '.home-checker-status' : '.checker-status');
+    function find() {
+      var text = who.value.trim().toLowerCase();
+      if (!data || !text) return null;
+      var exact = data.players.filter(function (p) { return label(p).toLowerCase() === text; });
+      if (exact.length) return exact[0];
+      var named = data.players.filter(function (p) { return p.n.toLowerCase() === text; });
+      return named.length ? named[named.length - 1] : null;
+    }
+    function showInputError(message) {
+      if (compact) status.textContent = message;
+      else out.innerHTML = '<p>' + message + '</p>';
+    }
+    function render() {
+      var p = find();
+      if (!p) { showInputError('Choose a player from the list.'); return; }
+      if (document.activeElement !== line && !line.dataset.touched) line.value = p.m;
+      var t = compact ? line.valueAsNumber : parseInt(line.value, 10);
+      if (!Number.isInteger(t) || t < 0) { showInputError('Type a whole number of yards, 0 or more.'); return; }
+      if (compact) {
+        status.textContent = '';
+        var read = root.querySelector('time');
+        read.dateTime = data.read;
+        read.textContent = data.read;
+      }
+      var r = check(p, t, Number(win.value));
+      out.innerHTML = compact ? renderCompact(p, t, r) : renderFull(p, t, r, data);
+    }
+    function load() {
+      if (data || pending) return;
+      status.textContent = 'Loading players.';
+      pending = fetch('/streak-checker/nfl.json').then(function (response) {
+        if (!response.ok) throw new Error('Player data request failed');
+        return response.json();
+      }).then(function (d) {
+        list.innerHTML = d.players.map(function (p) { return '<option value="' + esc(label(p)) + '"></option>'; }).join('');
+        data = d;
+        status.textContent = compact ? '' : d.players.length + ' players loaded. Data read ' + d.read + '.';
+        if (!compact) who.value = label(d.players.find(function (p) { return p.n === 'Justin Jefferson'; }) || d.players[0]);
+        if (needsResult) render();
+      }).catch(function () {
+        if (compact) status.textContent = 'Could not load players. Press Check to try again.';
+      }).finally(function () { pending = null; });
+    }
+    function update() {
+      needsResult = true;
+      if (data) render(); else load();
+    }
+    line.addEventListener('input', function () { line.dataset.touched = '1'; update(); });
+    who.addEventListener('change', function () { delete line.dataset.touched; update(); });
+    win.addEventListener('change', update);
+    form.addEventListener('submit', function (event) { event.preventDefault(); update(); });
+    if (compact) {
+      form.addEventListener('focusin', load);
+      form.addEventListener('pointerdown', load);
+      form.querySelector('fieldset').disabled = false;
+    } else load();
+  }
+
+  window.StreakChecker = {mount: mount};
+  var full = document.getElementById('checker');
+  if (full) mount(full, false);
 })();

@@ -3,8 +3,8 @@
 Every QB, RB, WR and TE with at least 5 regular-season games from 2024 to the current 2026 read. The visitor chooses a
 player, a yardage number and the last 5 or 10 games. The script counts reaches in that window with a Wilson range, then
 walks the player's own past games for spots in the same rate band and counts the next 5 games after each, the same rule
-as the player pages (stats.spots, horizon 5, under 15 later games shows "too few past spots to tell"). Nothing is sent
-anywhere; there is no form.
+as the player pages (stats.spots, horizon 5, under 15 later games shows "too few past spots to tell").
+The inputs stay in the browser.
 """
 from __future__ import annotations
 
@@ -17,7 +17,8 @@ from content import cta, e, faq, nfl_credit
 from nfl import TEAM_BY_CODE
 from player_data import (MAIN_STAT, PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES, read_2026_rows,
                          read_player_rows)
-from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, current_season_scores, season_scores
+from stats import (BANDS, HORIZON, MIN_FUTURE, NFL_READ, NFL_READ_2026, NFL_SOURCE, band, current_season_scores,
+                   rate, season_scores, spots)
 
 SLUG = 'streak-checker'
 TITLE = 'Did the streak hold? A free NFL player streak checker'
@@ -70,6 +71,62 @@ def checker_data(rows: list[dict] | None = None, rows_2026: list[dict] | None = 
             'read': PLAYER_2026_READ, 'players': players}
 
 
+def check(player: dict, threshold: int, window: int) -> dict:
+    """Build-time result using the same rules as the browser checker."""
+    values = [game[2] for game in player['g']]
+    recent = values[-window:]
+    result = rate(recent, threshold)
+    target = band(result['k'], result['n'])
+    groups = [values[d + 1:d + 1 + HORIZON] for d in spots(values, threshold, len(recent), target)]
+    later = [yards for group in groups for yards in group]
+    return {**result, 'band': BANDS[target], 'bars': [yards >= threshold for yards in recent],
+            'later_count': len(later), 'later': rate(later, threshold) if len(later) >= MIN_FUTURE else None}
+
+
+def compact_result(player: dict, threshold: int, result: dict) -> str:
+    later = result['later']
+    if later:
+        later_count = f"{later['k']} of {later['n']}"
+        later_range = f"Range {later['lo']}% to {later['hi']}%."
+    else:
+        later_count = 'Too few past spots to tell'
+        later_range = f"{result['later_count']} later games. This check needs {MIN_FUTURE}."
+    bars = ''.join(f'<i class="{"y" if hit else ""}"></i>' for hit in result['bars'])
+    return f"""<h3 class="home-result-title">{e(player['n'])}, {threshold}+ {e(player['s'])}</h3>
+<div class="home-result-grid">
+<div><p>Recent games</p><strong class="home-result-count">{result['k']} of {result['n']}</strong>
+<p>Range {result['lo']}% to {result['hi']}%.</p>
+<div class="trend-bars home-result-bars" aria-hidden="true">{bars}</div></div>
+<div><p>After similar past runs</p><strong class="home-result-later">{later_count}</strong>
+<p>{later_range}</p><p class="home-band">{e(result['band'])} band</p></div>
+</div>"""
+
+
+def compact_body(player: dict, threshold: int, window: int, read: str) -> str:
+    options = ''.join(f'<option value="{w}"{" selected" if w == window else ""}>Last {w}</option>' for w in WINDOWS)
+    return f"""<section class="home-checker" id="free-checker" aria-labelledby="checker-title">
+<div class="home-checker-head"><h2 id="checker-title">Free NFL streak checker</h2><span>Data read <time datetime="{e(read)}">{e(read)}</time></span></div>
+<form autocomplete="off">
+<fieldset disabled aria-label="Choose a player, yards and games">
+<label>Player<input id="home-player" data-player list="home-players" value="{e(player['n'])}" required></label>
+<datalist id="home-players"></datalist>
+<label>Yards<input data-line type="number" min="0" step="1" inputmode="numeric" value="{threshold}" required></label>
+<label>Games<select data-window>{options}</select></label>
+<button class="btn primary" type="submit">Check</button>
+</fieldset>
+</form>
+<p class="home-checker-status" role="status"></p>
+<div class="home-checker-result">
+<div data-result aria-live="polite">
+{compact_result(player, threshold, check(player, threshold, window))}
+</div>
+<a href="/{SLUG}/">Open the full checker</a>
+</div>
+<p class="home-checker-privacy">Names you type stay in your browser. The checker loads one public data file when you use it.</p>
+<noscript><p class="home-checker-privacy">Turn on JavaScript to try another result.</p></noscript>
+</section>"""
+
+
 SCRIPT = r"""(function () {
   'use strict';
   var BANDS = ['under 40%', '40 to 59%', '60 to 69%', '70 to 79%', '80% and over'];
@@ -111,32 +168,28 @@ SCRIPT = r"""(function () {
   }
   if (typeof module !== 'undefined') { module.exports = {band: band, wilson: wilson, heldUp: heldUp, check: check}; return; }
 
-  var root = document.getElementById('checker');
-  var data = null;
-  var form = root.querySelector('form');
-  var who = root.querySelector('#who'), line = root.querySelector('#line'), win = root.querySelector('#win');
-  var out = root.querySelector('#result'), list = root.querySelector('#players');
   function label(p) { return p.n + ' · ' + p.p + ' · ' + p.t; }
-  function find() {
-    var text = who.value.trim().toLowerCase();
-    if (!data || !text) return null;
-    var exact = data.players.filter(function (p) { return label(p).toLowerCase() === text; });
-    if (exact.length) return exact[0];
-    var named = data.players.filter(function (p) { return p.n.toLowerCase() === text; });
-    return named.length ? named[named.length - 1] : null;
-  }
-  function day(n) {
-    var d = new Date(data.epoch + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
-    return d.toISOString().slice(0, 10);
-  }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
-  function render() {
-    var p = find();
-    if (!p) { out.innerHTML = '<p>Choose a player from the list.</p>'; return; }
-    if (document.activeElement !== line && !line.dataset.touched) line.value = p.m;
-    var t = parseInt(line.value, 10);
-    if (!(t >= 0)) { out.innerHTML = '<p>Type a whole number of yards, 0 or more.</p>'; return; }
-    var w = parseInt(win.value, 10), r = check(p, t, w);
+
+  function renderCompact(p, t, r) {
+    var bars = p.g.slice(-r.n).map(function (g) { return '<i class="' + (g[2] >= t ? 'y' : '') + '"></i>'; }).join('');
+    var bandLabel = BANDS[r.band];
+    bandLabel = bandLabel[0].toUpperCase() + bandLabel.slice(1);
+    var later = r.tooFew ? 'Too few past spots to tell' : r.x + ' of ' + r.y;
+    var laterRange = r.tooFew ? r.y + ' later games. This check needs ' + MIN_LATER + '.'
+      : 'Range ' + range(r.x, r.y) + '.';
+    return '<h3 class="home-result-title">' + esc(p.n) + ', ' + t + '+ ' + esc(p.s) + '</h3>' +
+      '<div class="home-result-grid"><div><p>Recent games</p><strong class="home-result-count">' + r.k + ' of ' + r.n +
+      '</strong><p>Range ' + range(r.k, r.n) + '.</p><div class="trend-bars home-result-bars" aria-hidden="true">' +
+      bars + '</div></div><div><p>After similar past runs</p><strong class="home-result-later">' + later +
+      '</strong><p>' + laterRange + '</p><p class="home-band">' + bandLabel + ' band</p></div></div>';
+  }
+
+  function renderFull(p, t, r, data) {
+    function day(n) {
+      var d = new Date(data.epoch + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+      return d.toISOString().slice(0, 10);
+    }
     var rows = p.g.slice(-r.n).map(function (g) {
       return '<tr><td>' + day(g[0]) + '</td><td>' + esc(data.teams[g[1]]) + '</td><td>' + g[2] + '</td><td>' +
         (g[2] >= t ? 'Yes' : 'No') + '</td></tr>';
@@ -146,25 +199,85 @@ SCRIPT = r"""(function () {
         r.y + ' later games; the check needs 15.</p>'
       : '<p>After past runs in the same band (' + BANDS[r.band] + '), he reached ' + t + '+ in <strong>' + r.x + ' of ' +
         r.y + '</strong> later games (up to 5 after each past run). Wilson 95% range: ' + range(r.x, r.y) + '. Past spots: ' + r.spots + '.</p>';
-    out.innerHTML = '<div class="checker-card"><h2>' + esc(p.n) + ', ' + t + '+ ' + esc(p.s) + '</h2>' +
+    return '<div class="checker-card"><h2>' + esc(p.n) + ', ' + t + '+ ' + esc(p.s) + '</h2>' +
       '<p class="checker-big">' + r.k + ' of ' + r.n + '</p><p>His latest ' + r.n + ' played games (data read ' +
       esc(data.read) + '). Wilson 95% range: ' + range(r.k, r.n) + '.</p><h3>Did runs like this hold?</h3>' + held +
       '<h3>The games counted</h3><table><caption>' + esc(p.n) + ': last ' + r.n + ' games</caption><thead><tr>' +
       '<th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Yards</th><th scope="col">Reached ' + t +
       '+</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
-  fetch('/streak-checker/nfl.json').then(function (r) { return r.json(); }).then(function (d) {
-    data = d;
-    list.innerHTML = d.players.map(function (p) { return '<option value="' + esc(label(p)) + '"></option>'; }).join('');
-    root.querySelector('.checker-status').textContent = d.players.length + ' players loaded. Data read ' + d.read + '.';
-    var start = d.players.filter(function (p) { return p.n === 'Justin Jefferson'; })[0] || d.players[0];
-    who.value = label(start);
-    render();
-  });
-  line.addEventListener('input', function () { line.dataset.touched = '1'; render(); });
-  who.addEventListener('change', function () { delete line.dataset.touched; render(); });
-  win.addEventListener('change', render);
-  form.addEventListener('submit', function (event) { event.preventDefault(); render(); });
+
+  function mount(root, compact) {
+    var data = null;
+    var pending = null, needsResult = !compact;
+    var form = root.querySelector('form');
+    var who = root.querySelector(compact ? '[data-player]' : '#who');
+    var line = root.querySelector(compact ? '[data-line]' : '#line');
+    var win = root.querySelector(compact ? '[data-window]' : '#win');
+    var out = root.querySelector(compact ? '[data-result]' : '#result');
+    var list = form.querySelector('datalist');
+    var status = root.querySelector(compact ? '.home-checker-status' : '.checker-status');
+    function find() {
+      var text = who.value.trim().toLowerCase();
+      if (!data || !text) return null;
+      var exact = data.players.filter(function (p) { return label(p).toLowerCase() === text; });
+      if (exact.length) return exact[0];
+      var named = data.players.filter(function (p) { return p.n.toLowerCase() === text; });
+      return named.length ? named[named.length - 1] : null;
+    }
+    function showInputError(message) {
+      if (compact) status.textContent = message;
+      else out.innerHTML = '<p>' + message + '</p>';
+    }
+    function render() {
+      var p = find();
+      if (!p) { showInputError('Choose a player from the list.'); return; }
+      if (document.activeElement !== line && !line.dataset.touched) line.value = p.m;
+      var t = compact ? line.valueAsNumber : parseInt(line.value, 10);
+      if (!Number.isInteger(t) || t < 0) { showInputError('Type a whole number of yards, 0 or more.'); return; }
+      if (compact) {
+        status.textContent = '';
+        var read = root.querySelector('time');
+        read.dateTime = data.read;
+        read.textContent = data.read;
+      }
+      var r = check(p, t, Number(win.value));
+      out.innerHTML = compact ? renderCompact(p, t, r) : renderFull(p, t, r, data);
+    }
+    function load() {
+      if (data || pending) return;
+      status.textContent = 'Loading players.';
+      pending = fetch('/streak-checker/nfl.json').then(function (response) {
+        if (!response.ok) throw new Error('Player data request failed');
+        return response.json();
+      }).then(function (d) {
+        list.innerHTML = d.players.map(function (p) { return '<option value="' + esc(label(p)) + '"></option>'; }).join('');
+        data = d;
+        status.textContent = compact ? '' : d.players.length + ' players loaded. Data read ' + d.read + '.';
+        if (!compact) who.value = label(d.players.find(function (p) { return p.n === 'Justin Jefferson'; }) || d.players[0]);
+        if (needsResult) render();
+      }).catch(function () {
+        if (compact) status.textContent = 'Could not load players. Press Check to try again.';
+      }).finally(function () { pending = null; });
+    }
+    function update() {
+      needsResult = true;
+      if (data) render(); else load();
+    }
+    line.addEventListener('input', function () { line.dataset.touched = '1'; update(); });
+    who.addEventListener('change', function () { delete line.dataset.touched; update(); });
+    win.addEventListener('change', update);
+    form.addEventListener('submit', function (event) { event.preventDefault(); update(); });
+    if (compact) {
+      form.addEventListener('focusin', load);
+      form.addEventListener('pointerdown', load);
+      form.querySelector('fieldset').disabled = false;
+    } else load();
+  }
+
+  window.StreakChecker = {mount: mount};
+  var full = document.getElementById('checker');
+  if (full) mount(full, false);
 })();
 """
 
