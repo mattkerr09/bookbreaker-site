@@ -21,7 +21,7 @@ Without the yearly update, BookBreaker will keep every stat and tool it already 
 
 ## Free on the site today
 
-The free [Streak checker](https://bookbreaker.bet/streak-checker/) runs in your browser, on the home page and on its own page. It holds 667 NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from 2024 to 2026.
+The free [Streak checker](https://bookbreaker.bet/streak-checker/) runs in your browser, on the home page and on its own page. It holds 673 NFL quarterbacks, running backs, wide receivers and tight ends with recorded regular-season games from 2024 to 2026.
 
 Choose a player, a yardage number and the last 5 or 10 games. The checker counts how often he reached the number, gives a Wilson range, and counts what came after similar runs in his own past games. It uses passing yards for quarterbacks, rushing yards for running backs and receiving yards for wide receivers and tight ends, based on the latest recorded position.
 
@@ -136,8 +136,8 @@ What no account means, what a local app still sends, and how to check.
 
 ## Data sources and credit
 
-- Team scores, dates and opponents come from the nflverse schedules file, `games.csv`. Read 2026-10-22 for the earlier seasons and 2026-11-24 for the current season.
-- NFL player yards come from the nflverse weekly player statistics files: `stats_player_week_2024.csv, stats_player_week_2025.csv, stats_player_week_2026.csv`. The earlier files were read 2026-11-21. The current file was read 2026-11-24.
+- Team scores, dates and opponents come from the nflverse schedules file, `games.csv`. Read 2026-10-22 for the earlier seasons and 2026-12-01 for the current season.
+- NFL player yards come from the nflverse weekly player statistics files: `stats_player_week_2024.csv, stats_player_week_2025.csv, stats_player_week_2026.csv`. The earlier files were read 2026-11-21. The current file was read 2026-12-01.
 - NFL data: nflverse, licensed CC BY 4.0. Counts and ranges computed by BookBreaker. The team, player and checker pages link to their data and the licence.
 - The guide to free NBA player game logs points readers to the league's own game-log route. The Windows guide explains the NBA and NFL league routes.
 
