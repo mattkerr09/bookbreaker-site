@@ -39,6 +39,16 @@ CHECKED, CHECKED_ISO = SITE_CHECKED, SITE_CHECKED_ISO
 LAUNCH = None
 EMAIL = "matthew@kerrandcompanyholdings.com"
 COMPANY_URL = "https://kerrandcompanyholdings.com/"
+# Our own Plausible server (RULES 82, CEO 2026-12-03): the script file names the site, so no data-domain attribute.
+# Snippet exactly as in ~/ops/launch/ORG/PLAUSIBLE-SELFHOST-SNIPPETS.md, section 2026-12-03.
+ANALYTICS_SCRIPT = "https://stats.kerrandcompanyholdings.com/js/pa-Sr_NO40JITys6wqFyAiaf.js"
+ANALYTICS = ("<!-- Privacy-friendly analytics by Plausible -->\n"
+             f'<script async src="{ANALYTICS_SCRIPT}"></script>\n'
+             "<script>\n"
+             "  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},"
+             "plausible.init=plausible.init||function(i){plausible.o=i||{}};\n"
+             "  plausible.init()\n"
+             "</script>")
 CRAWLERS = ("*", "Googlebot", "Bingbot", "Applebot", "GPTBot", "OAI-SearchBot", "ChatGPT-User",
             "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot")
 # Dates are for changes to each page's own content.
@@ -118,11 +128,10 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
     is_home = body_class == "home"
     home_fonts = ('<link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>\n'
                   if is_home else '')
-    analytics = '<script defer data-domain="bookbreaker.bet" src="https://plausible.io/js/script.js"></script>'
     assets = (
         f'<script src="/{checker.SLUG}/checker.js" defer></script>\n<script src="/home.js" defer></script>\n'
         if is_home else f'<style>{EXTRA_CSS}</style>\n'
-    ) + analytics
+    ) + ANALYTICS
     header = (home_header(NAME) if is_home else
               f'<header><nav><a class="brand" href="/">{MARK}BookBreaker</a><span class="links"><a href="/#what">The plan</a>'
               '<a href="/pricing/">Price</a><a href="/#questions">Questions</a></span></nav></header>')

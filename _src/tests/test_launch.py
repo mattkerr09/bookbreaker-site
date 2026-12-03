@@ -67,7 +67,10 @@ class LaunchBuildTests(unittest.TestCase):
         page = self.out / 'index.html'
         home = page.read_text()
         self.assertIn('<link rel="canonical" href="https://streakgauge.com/">', home)
-        self.assertIn('data-domain="streakgauge.com"', (self.out / 'support/index.html').read_text())
+        # bookbreaker.bet's analytics script must not travel; streakgauge.com gets its own when the domain exists.
+        for path in (page, self.out / 'support/index.html'):
+            self.assertNotIn('pa-Sr_NO40JITys6wqFyAiaf', path.read_text())
+            self.assertNotIn('plausible', path.read_text())
         brand, = Document(home).root.classes('brand')
         self.assertEqual(clean(brand.text()), launch.NAME)
         self.assertNotIn('msvalidate.01', home)

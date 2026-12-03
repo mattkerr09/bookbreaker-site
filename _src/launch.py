@@ -34,11 +34,15 @@ MARK = ('<svg class="mark" viewBox="0 0 64 64" aria-hidden="true">' +
         '</svg>')
 # Bing gives each domain its own verification code; the new one is added on launch day (Matthew's Bing sign-in).
 BING = re.compile(r'<meta name="msvalidate\.01" content="[^"]*" />\n')
+# The analytics script file names bookbreaker.bet, so it must not travel. streakgauge.com gets its own snippet from our
+# Plausible server when the domain exists (CEO, LAUNCH-READINESS.md); until then the copy carries no analytics.
+ANALYTICS = ''
 
 
 def rename(text: str) -> str:
     text = text.replace(build.MARK, MARK)
     text = text.replace(build.sized_mark(build.MARK), build.sized_mark(MARK))
+    text = text.replace(build.ANALYTICS, ANALYTICS)
     text = BING.sub('', text)
     return text.replace('bookbreaker.bet', DOMAIN).replace(build.BASE_NAME, NAME)
 

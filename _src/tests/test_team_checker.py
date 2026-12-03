@@ -17,7 +17,7 @@ import check as site_check
 import stats
 import team_checker
 from nfl import TEAM_BY_CODE
-from page_rules import Document, clean
+from page_rules import ANALYTICS_SRC, Document, clean
 
 SITE = Path(__file__).resolve().parents[2]
 TEAM_PATH = '/nfl-team-points-checker/'
@@ -407,7 +407,7 @@ class PublishedTeamCheckerTests(unittest.TestCase):
             root = Document(source).root
             self.assertFalse(root.all('base'))
             # The site's own visit counter is the one script from another host, as on every page; the tool's script and data stay on the site.
-            counter = 'https://plausible.io/js/script.js'
+            counter = ANALYTICS_SRC
             self.assertEqual([n.attrs['src'] for n in root.all('script', 'src')], [counter, TEAM_PATH + 'checker.js'])
             self.assertEqual([n.attrs['data-source'] for n in root.all(attr='data-source')], [TEAM_PATH + 'nfl.json'])
             self.assertFalse([n for n in root.all('link') if n.attrs.get('as') in ('script', 'fetch')])

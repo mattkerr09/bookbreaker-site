@@ -18,7 +18,7 @@ import build
 import checker
 from content import CLAIMS, FACTS
 from costs import annual_cost, planned_cost
-from page_rules import Document, Node, clean
+from page_rules import ANALYTICS_INIT, ANALYTICS_SRC, Document, Node, clean
 from pages import PLAYER_PAGES
 from stats import NFL_FILE
 
@@ -77,8 +77,10 @@ class HomeTests(unittest.TestCase):
                 self.assertTrue({'width', 'height'} <= node.attrs.keys())
             scripts = [node for node in doc.all('script') if node.attrs.get('type') != 'application/ld+json']
             self.assertEqual([s.attrs.get('src') for s in scripts],
-                             ['/streak-checker/checker.js', '/home.js', 'https://plausible.io/js/script.js'])
-            self.assertTrue(all('defer' in s.attrs for s in scripts))
+                             ['/streak-checker/checker.js', '/home.js', ANALYTICS_SRC, None])
+            self.assertTrue(all('defer' in s.attrs for s in scripts[:2]))
+            self.assertIn('async', scripts[2].attrs)
+            self.assertEqual(clean(scripts[3].text()).split()[-1], ANALYTICS_INIT)
             fonts = [link.attrs for link in doc.all('link') if link.attrs.get('as') == 'font']
             self.assertEqual([font['href'] for font in fonts], ['/fonts/geist.woff2', '/fonts/geist-mono.woff2'])
             self.assertTrue(all(font['rel'] == 'preload' and 'crossorigin' in font for font in fonts))

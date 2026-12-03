@@ -6,6 +6,10 @@ import re
 from html.parser import HTMLParser
 
 from build import ORIGIN
+
+# Our own Plausible server's script for bookbreaker.bet (RULES 82). Pinned here, not imported, so a wrong id fails.
+ANALYTICS_SRC = 'https://stats.kerrandcompanyholdings.com/js/pa-Sr_NO40JITys6wqFyAiaf.js'
+ANALYTICS_INIT = 'plausible.init()'
 from pages import PUBLISHED_ISO, SITE_CHECKED, SITE_CHECKED_ISO
 from content import source_linked, source_shown
 from pages import SEARCH_PAGES
@@ -87,8 +91,10 @@ def article_issues(source: str, config: dict) -> list[str]:
     want([n.attrs.get('href') for n in doc.all('link') if n.attrs.get('rel') == 'canonical'] == [url], 'canonical')
     for key, value in (('type', 'article'), ('title', config['title']), ('description', config['description']), ('url', url), ('site_name', 'BookBreaker')):
         want(get_meta('property', 'og:' + key) == [value], 'og:' + key)
-    want(len([s for s in doc.all('script') if s.attrs.get('src') == 'https://plausible.io/js/script.js'
-              and s.attrs.get('data-domain') == 'bookbreaker.bet' and 'defer' in s.attrs]) == 1, 'analytics')
+    want(len([s for s in doc.all('script') if s.attrs.get('src') == ANALYTICS_SRC and 'async' in s.attrs]) == 1
+         and not [s for s in doc.all('script') if 'plausible.io' in s.attrs.get('src', '')], 'analytics')
+    want(len([s for s in doc.all('script') if 'src' not in s.attrs and ANALYTICS_INIT in s.text()]) == 1,
+         'analytics init')
     scripts = [s for s in doc.all('script') if s.attrs.get('type') == 'application/ld+json']
     try:
         schemas = [json.loads(s.text()) for s in scripts]
