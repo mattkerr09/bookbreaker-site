@@ -44,6 +44,8 @@ def rename(text: str) -> str:
     text = text.replace(build.sized_mark(build.MARK), build.sized_mark(MARK))
     text = text.replace(build.ANALYTICS, ANALYTICS)
     text = BING.sub('', text)
+    text = re.sub(r' class="plausible-event-name=[A-Za-z+]+"', '', text)
+    text = re.sub(r' plausible-event-name=[A-Za-z+]+', '', text)
     return text.replace('bookbreaker.bet', DOMAIN).replace(build.BASE_NAME, NAME)
 
 

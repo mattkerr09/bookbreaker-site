@@ -208,7 +208,7 @@ def home_header(name: str) -> str:
     return f"""<header><nav aria-label="Main navigation">
 <a class="brand" aria-label="{e(name)} home" href="/">{sized_mark(MARK)}<span>{e(name)}</span></a>
 <div class="links home-nav-links">{links}</div>
-<a class="btn primary cta-nav" href="#free-checker" data-focus-checker>Try the free checker</a>
+<a class="btn primary cta-nav plausible-event-name=Free+checker+nav" href="#free-checker" data-focus-checker>Try the free checker</a>
 <details class="home-menu"><summary aria-label="Menu">{home_content.icon('menu')}</summary>
 <div class="home-menu-links">{links}</div></details>
 </nav></header>"""
