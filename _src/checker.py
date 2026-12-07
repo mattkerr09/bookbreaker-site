@@ -121,7 +121,7 @@ def compact_body(player: dict, threshold: int, window: int, read: str) -> str:
 <div data-result aria-live="polite">
 {compact_result(player, threshold, check(player, threshold, window))}
 </div>
-<a href="/{SLUG}/">Open the full checker</a>
+<a class="plausible-event-name=Full+checker" href="/{SLUG}/">Open the full checker</a>
 </div>
 <p class="home-checker-privacy">Names you type stay in your browser. The checker loads one public data file when you use it.</p>
 <noscript><p class="home-checker-privacy">Turn on JavaScript to try another result.</p></noscript>

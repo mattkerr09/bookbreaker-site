@@ -29,7 +29,8 @@ def icon(name: str, size: int = 24) -> str:
 
 
 def buttons() -> str:
-    return ('<div class="cta home-actions"><a class="btn primary" href="#free-checker" data-focus-checker>'
+    return ('<div class="cta home-actions"><a class="btn primary plausible-event-name=Free+checker+button" '
+            'href="#free-checker" data-focus-checker>'
             'Try the free checker</a><a class="btn ghost" href="#price">See the planned price</a></div>')
 
 
