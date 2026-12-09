@@ -14,11 +14,13 @@ SOURCE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SOURCE))
 
 from build import CSS, og, page
-from nfl_players import player_body, player_index_body, player_reports
+from nfl_players import (OPPONENT_CAVEATS, SEASON_CAVEATS, WILSON_CAVEATS, english_list, player_body,
+                         player_index_body, player_reports)
 from page_rules import Document, clean
-from pages import PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PATHS
+from pages import PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PAGES, PLAYER_PATHS
+from player_data import read_2026_rows, read_player_rows
 
-WATCH = .35
+WATCH = .34
 MAIN = re.compile(r'<main\b[^>]*>(.*?)</main>', re.S | re.I)
 
 
@@ -44,13 +46,13 @@ def player_pairs(pages: dict[str, str]):
 class PlayerOwnTextTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        reports = player_reports()
+        cls.reports = player_reports()
         ground = og.palette(CSS)['bg']
         cls.pages = {}
         for config in PLAYER_DATA_PAGES:
             slug = config['slug']
-            body = (player_index_body(reports) if config == PLAYER_INDEX
-                    else player_body(config, reports[config['player_id']]))
+            body = (player_index_body(cls.reports) if config == PLAYER_INDEX
+                    else player_body(config, cls.reports[config['player_id']]))
             cls.pages[slug + '/index.html'] = page(f'/{slug}/', config['title'], config['description'], body,
                                                   'search', ground=ground)
 
@@ -101,7 +103,7 @@ class PlayerOwnTextTests(unittest.TestCase):
                            '23.4 per game across his last 7'),
             'tanner-conner': ('30.8% of his 91 yards', '28 receiving yards against the Cleveland Browns in Week 7',
                              'changed by more than 10.5 yards between games 4 times out of 7', '22-yard drop'),
-            'troy-franklin': ('Weeks 2, 8 each gave him 89 receiving yards', '178 of his 709 yards, or 25.1%'),
+            'troy-franklin': ('Weeks 2 and 8 each gave him 89 receiving yards', '178 of his 709 yards, or 25.1%'),
         }
 
         def verify(pages):
@@ -118,6 +120,143 @@ class PlayerOwnTextTests(unittest.TestCase):
         broken[path] = broken[path].replace('815 passing yards in 4', '816 passing yards in 4')
         with self.assertRaisesRegex(AssertionError, '815 passing yards'):
             verify(broken)
+
+    def test_week_lists_read_like_english(self):
+        cases = [
+            ('2 8', '2 and 8'),
+            ('2 8 11', '2, 8 and 11'),
+            ('2 8 11 14', '2, 8, 11 and 14'),
+        ]
+
+        def verify(joiner):
+            for weeks, expected in cases:
+                self.assertEqual(joiner(iter(weeks.split())), expected)
+
+        verify(english_list)
+        with self.assertRaisesRegex(AssertionError, '2 and 8'):
+            verify(', '.join)
+
+    def test_home_and_away_gaps_explain_the_opponents(self):
+        def verify(pages):
+            used = set()
+            for p in PLAYER_PAGES:
+                path = p['slug'] + '/index.html'
+                doc = Document(pages[path]).root
+                games = self.reports[p['player_id']]['games']
+                home, away = ({g['opponent'] for g in games if g['site'] == side} for side in ('home', 'away'))
+                if home and away:
+                    notes = doc.classes('player-split')
+                    self.assertEqual(len(notes), 1, path)
+                    text = clean(notes[0].text())
+                    if home == away:
+                        self.assertIn('He faced the same teams at home and away.', text, path)
+                    else:
+                        matches = [note for note in OPPONENT_CAVEATS if note in text]
+                        self.assertEqual(len(matches), 1, f'different opponents note missing for {path}')
+                        used.update(matches)
+            self.assertGreater(len(used), 1)
+
+        verify(self.pages)
+        path = PLAYER_PATHS[1]
+        broken = dict(self.pages)
+        for caveat in OPPONENT_CAVEATS:
+            broken[path] = broken[path].replace(html.escape(caveat), '')
+        with self.assertRaisesRegex(AssertionError, 'different opponents note missing'):
+            verify(broken)
+
+    def test_marks_and_bands_explain_that_2026_had_no_say(self):
+        def verify(pages):
+            used = set()
+            for p in PLAYER_PAGES:
+                path = p['slug'] + '/index.html'
+                doc = Document(pages[path]).root
+                report = self.reports[p['player_id']]
+                held = doc.classes('held-card')[0]
+                band_line = clean(held.all('p')[1].text()).casefold().split(' · ')[1]
+                self.assertIn(report['later']['band'].lower(), band_line, path)
+                self.assertRegex(band_line, r'\b(?:last|final|closing)\b')
+                self.assertRegex(band_line, rf'\b{report["last"]["n"]}\b')
+                self.assertIn('2025', band_line, path)
+                cards = [held]
+                if report['now_rate'] is not None:
+                    cards.append(doc.classes('now-card')[0])
+                for card in cards:
+                    text = clean(card.text())
+                    matches = [note for note in SEASON_CAVEATS if note in text]
+                    self.assertEqual(len(matches), 1, f'2026 note missing for {path} in {card.attrs["class"]}')
+                    used.update(matches)
+            self.assertGreater(len(used), 1)
+
+        verify(self.pages)
+        p = next(p for p in PLAYER_PAGES if self.reports[p['player_id']]['now_rate'] is not None)
+        path = p['slug'] + '/index.html'
+
+        def remove_note(match):
+            text = match[0]
+            for caveat in SEASON_CAVEATS:
+                text = text.replace(html.escape(caveat), '')
+            return text
+
+        for section in ('held-card', 'now-card'):
+            broken = dict(self.pages)
+            broken[path] = re.sub(rf'<section class="{section}">.*?</section>', remove_note, broken[path], flags=re.S)
+            with self.assertRaisesRegex(AssertionError, f'2026 note missing .* in {section}'):
+                verify(broken)
+        broken = dict(self.pages)
+        label = self.reports[p['player_id']]['later']['band'].lower()
+        broken[path] = re.sub(r' · [^·]+ · Past spots with later games:',
+                              f' · {label} band · Past spots with later games:', broken[path], count=1)
+        with self.assertRaisesRegex(AssertionError, 'last'):
+            verify(broken)
+
+    def test_wilson_range_is_explained_on_every_player_page(self):
+        def verify(pages):
+            used = set()
+            for path in PLAYER_PATHS[1:]:
+                doc = Document(pages[path]).root
+                notes = doc.classes('player-range-note')
+                self.assertEqual(len(notes), 1, path)
+                caveat = clean(notes[0].text())
+                self.assertIn(caveat, WILSON_CAVEATS, f'Wilson range note missing for {path}')
+                used.add(caveat)
+            self.assertGreater(len(used), 1)
+
+        verify(self.pages)
+        path = PLAYER_PATHS[1]
+        broken = dict(self.pages)
+        broken[path] = re.sub(r'(<p class="player-range-note">).*?</p>', r'\1</p>', broken[path])
+        with self.assertRaisesRegex(AssertionError, 'Wilson range note missing'):
+            verify(broken)
+
+    def test_sparse_and_zero_median_logs(self):
+        p = next(p for p in PLAYER_PAGES if self.reports[p['player_id']]['now'])
+        identity = p['player_id']
+        rows = [row for row in read_player_rows() if row['player_id'] == identity and row['season'] == '2025'][:2]
+        now = [row for row in read_2026_rows() if row['player_id'] == identity][:1]
+        zero_rows = [dict(row, **{p['stat']: '0'}) for row in rows]
+
+        def verify(source, log_size, lede):
+            doc = Document(source).root
+            self.assertIn(lede, clean(doc.classes('lede')[0].text()))
+            self.assertEqual(len(doc.all('tbody')[0].all('tr')), log_size or len(now))
+            self.assertEqual(len(doc.all('table')), 2 if log_size else 1)
+            self.assertEqual(len(doc.classes('now-card')[0].all('tbody')[0].all('tr')), len(now))
+            self.assertEqual(doc.classes('trend-card') + doc.classes('held-card'), [])
+            self.assertNotRegex(clean(doc.text()), r'Wilson|Reached|(?<!\d)0%|infinite')
+
+        cases = [
+            (p, [], 'has no games'),
+            (p, rows[:1], 'his only listed game'),
+            (dict(p, median=0), zero_rows, '0 ' + p['stat'].replace('_', ' ') + ' across 2 recorded games'),
+        ]
+        for config, history, lede in cases:
+            with self.subTest(games=len(history)):
+                report = player_reports(history, [config], now)[identity]
+                source = player_body(config, report)
+                verify(source, len(history), lede)
+                broken = source.replace(lede, lede + '. Wilson 95% range: 0% to 100%')
+                with self.assertRaisesRegex(AssertionError, 'Wilson'):
+                    verify(broken, len(history), lede)
 
 
 if __name__ == '__main__':

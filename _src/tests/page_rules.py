@@ -78,7 +78,7 @@ def jaccard(a: set, b: set) -> float:
     return len(a & b) / len(a | b) if a or b else 1.0
 
 
-def article_issues(source: str, config: dict) -> list[str]:
+def article_issues(source: str, config: dict, *, exclude_svg_from_body: bool = False) -> list[str]:
     doc = Document(source).root
     errors = []
     want = lambda condition, label: errors.append(label) if not condition else None
@@ -118,7 +118,10 @@ def article_issues(source: str, config: dict) -> list[str]:
     count = len(words(main.text()))
     want(600 <= count <= 1400, 'main length')
     bodies = main.classes('search-body')
-    want(len(bodies) == 1 and 600 <= len(words(bodies[0].text())) <= 1200, 'body length')
+    body_count = len(words(bodies[0].text())) if len(bodies) == 1 else 0
+    if body_count and exclude_svg_from_body:
+        body_count -= sum(len(words(chart.text())) for chart in bodies[0].all('svg'))
+    want(600 <= body_count <= 1200, 'body length')
     heroes = main.classes('search-hero')
     want(len(heroes) == 1 and len(heroes[0].classes('development')) == 1, 'early app')
     want(bool(main.all('table') or main.all('svg')), 'visual')

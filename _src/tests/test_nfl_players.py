@@ -120,7 +120,9 @@ class NFLPlayerTests(unittest.TestCase):
         for p in PLAYER_PAGES:
             path = p['slug'] + '/index.html'
             r, source, node = self.reports[p['player_id']], read(path), main(path)
-            self.assertEqual(article_issues(source, dict(p, answer=player_answer(p, r))), [], path)
+            # SVG labels repeat the game log and still count toward the full main length.
+            self.assertEqual(article_issues(source, dict(p, answer=player_answer(p, r)), exclude_svg_from_body=True),
+                             [], path)
             self.assertIn(cta(True), source)
             self.assertEqual(len(node.all('table')), 6 if r['now'] else 5, path)
             self.assertEqual(len(node.classes('now-card')), 1)
@@ -387,7 +389,10 @@ class NFLPlayerTests(unittest.TestCase):
             players = [p for p in PLAYER_PAGES if p['position'] == position]
             for p, row in zip(players, table.all('tbody')[0].all('tr')):
                 r = self.reports[p['player_id']]
-                self.assertEqual(cells(row), [p['name'], ', '.join(p['teams']), str(p['games']), f'{p["median"]:g}',
+                name, teams, *values = cells(row)
+                self.assertEqual(name, p['name'])
+                self.assertEqual(re.split(r', | and ', teams), p['teams'])
+                self.assertEqual(values, [str(p['games']), f'{p["median"]:g}',
                                               str(r['threshold']), *[reference_count(r['scores'][-10:], r['threshold'])[i] for i in (0, 2)]])
                 self.assertEqual(row.all('a')[0].attrs['href'], f'/{p["slug"]}/')
             self.assertEqual(len(table.all('tbody')[0].all('tr')), len(players))
