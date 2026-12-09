@@ -5,9 +5,9 @@ import csv
 import math
 from pathlib import Path
 
-from nfl_2026 import NFL_2026_DIR, NFL_2026_READ
+from nfl_2026 import NFL_2026_DIR, NFL_2026_READ, NFL_DATA_ROOT
 
-NFL_FILE = Path("/Users/matthewkerr/bb-lab/research/nfl/data/games.csv")
+NFL_FILE = NFL_DATA_ROOT / "games.csv"
 NFL_SOURCE = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv"
 NFL_READ = "2026-10-22"
 NFL_FILE_2026 = NFL_2026_DIR / "games.csv"

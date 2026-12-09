@@ -9,9 +9,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
 
-from nfl_2026 import NFL_2026_DIR, NFL_2026_READ, long_date
+from nfl_2026 import NFL_2026_DIR, NFL_2026_READ, NFL_DATA_ROOT, long_date
 
-PLAYER_DATA = Path('/Users/matthewkerr/bb-lab/research/nfl/data/nflverse-player-week')
+PLAYER_DATA = NFL_DATA_ROOT / 'nflverse-player-week'
 PLAYER_READ = '2026-11-21'
 PLAYER_SOURCES = tuple('https://github.com/nflverse/nflverse-data/releases/download/'
                        f'stats_player/stats_player_week_{year}.csv' for year in (2024, 2025))

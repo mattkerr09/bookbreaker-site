@@ -1,11 +1,11 @@
 """The gate for bookbreaker.bet as a sports STATISTICS site. Exit 0 only when every check passes.
 
 Why each check exists:
-- BANNED: the site is read by Dodo before its product form decides the matter (CEO, 2026-11-20), and BookBreaker never shows
-  wagers, sportsbook prices, tips or prizes, or links to sportsbooks. The CEO named odds, picks, bets, edge, +EV and
-  arbitrage; the rest are the same vocabulary. The domain name is the one allowed use of ".bet".
-- LINKS: every internal link must resolve to a built file, and outbound links are limited to the company site (once per
-  page, RULES 52), the analytics script and cited data sources. Anything else, above all a sportsbook, fails.
+- BANNED: Dodo reviews the site before deciding on the product form. BookBreaker does not show wagers, sportsbook
+  prices, tips or prizes, or link to sportsbooks. The banned words cover betting terms such as odds, picks, bets,
+  edge, +EV and arbitrage. The domain name is the one allowed use of ".bet".
+- LINKS: every internal link must resolve to a built file. The only allowed outbound links are the company site
+  once per page, the analytics script and cited data sources. Links to sportsbooks fail.
 - LEFTOVERS: no directory or file from the old product may survive into the published tree.
 """
 from __future__ import annotations
@@ -167,7 +167,7 @@ def main() -> int:
                 if host not in hosts:
                     fails.append(f"{rel}: outbound link to {host} is not allowed")
             if text.count("https://kerrandcompanyholdings.com/") > 1 + text.count('"url": "https://kerrandcompanyholdings.com/"'):
-                fails.append(f"{rel}: more than one company link (RULES 52)")
+                fails.append(f"{rel}: more than one company link")
     fails.extend(floor_issues(published))
     for name in LEFTOVERS:
         if (SITE / name).exists():

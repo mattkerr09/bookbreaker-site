@@ -8,12 +8,16 @@ The website for BookBreaker, a planned sports statistics app for Mac and Windows
 - Deploy: GitHub Pages from `main`, with CNAME bookbreaker.bet. A push is live only when Pages reports the build for that
   commit and the live page shows it.
 
+The build reads local nflverse data from `bb-lab/research/nfl/data` under your home folder by default.
+Set `BOOKBREAKER_NFL_DATA_DIR` to use a different folder. It contains `games.csv`, the
+`nflverse-player-week` folder, and the dated folder named in `_src/data/nfl_2026.json`.
+Set `BOOKBREAKER_NFL_DOWNLOADS_LOG` to choose the log file for the download script.
+
 The home page includes the free NFL streak checker. The build puts a real example in the page, so it is readable without
 JavaScript. The home and full checker use the same browser code. The home loads the player file when someone first uses
 the controls. The full checker loads it when the page opens.
 
-BookBreaker will show statistics and trends. The site for the old product is in this repo's history at 272aa076; the
-reasons it was removed are in ~/ops/research/bookbreaker-site-rewrite-2026-11-20.md.
+BookBreaker will show statistics and trends. The site for the old product is in this repo's history at 272aa076.
 
 ## Search pages
 
@@ -59,7 +63,7 @@ The NFL tests recount every game, trend and split, and independently walk the pa
 
 ## Player yards shown versus later
 
-`_src/player_study.py` requests only player_id, position, season, week, season_type, passing_yards, rushing_yards and receiving_yards from the local nflverse weekly player CSVs for 2024 and 2025. No name field is read. The files are in `/Users/matthewkerr/bb-lab/research/nfl/data/nflverse-player-week/`. Source URLs and the 2026-11-21 read date are shared through `_src/player_data.py` and on the page. There is no network step.
+`_src/player_study.py` requests only player_id, position, season, week, season_type, passing_yards, rushing_yards and receiving_yards from the local nflverse weekly player CSVs for 2024 and 2025. No name field is read. The files are in the `nflverse-player-week` folder noted above. Source URLs and the 2026-11-21 read date are shared through `_src/player_data.py` and on the page. There is no network step.
 
 `python3 _src/player_study.py` reproduces the research run's output.txt exactly, including every printed count, percentage and range. A frozen copy is in `_src/tests/fixtures/player-study-output.txt`. The study keeps regular-season QB, RB, WR and TE rows, grouped by player and position. At least eight 2024 rows and a 2024 median rounded up to at least 10 yards set eligibility. Rounding comes before the cutoff, so a 9.5-yard median qualifies. Only 2024 sets the number.
 

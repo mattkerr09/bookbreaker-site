@@ -20,7 +20,6 @@ from content import CLAIMS, FACTS
 from costs import annual_cost, planned_cost
 from page_rules import ANALYTICS_INIT, ANALYTICS_SRC, Document, Node, clean
 from pages import PLAYER_PAGES
-from stats import NFL_FILE
 
 
 def by_id(root, value):
@@ -207,7 +206,7 @@ class HomeTests(unittest.TestCase):
     def test_pages_and_assets_rebuild_to_baseline_bytes_for_the_same_read(self):
         baseline = json.loads((SOURCE / 'tests/fixtures/home-baseline.json').read_text())
         read_date = baseline['read']
-        config = json.dumps({'dir': str(NFL_FILE.parent / f'nflverse-{read_date}'), 'read': read_date})
+        config = json.dumps({'dir': f'nflverse-{read_date}', 'read': read_date})
         # Import the build in a fresh process so all cached dates and paths come from the archived read.
         program = """
 from pathlib import Path

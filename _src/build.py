@@ -34,13 +34,11 @@ BASE_NAME = "BookBreaker"
 NAME = BASE_NAME
 ORIGIN = "https://bookbreaker.bet"
 CHECKED, CHECKED_ISO = SITE_CHECKED, SITE_CHECKED_ISO
-# No public date until the bake-off passes (Saban's card, 2026-11-20: the queue puts BookBreaker at wave 6, and Matthew
-# said it "runs only its free data trial and bake-off until it shows a plan that can win"). A date we might miss is a claim.
+# Leave the launch date unset until testing shows the product is ready. A date we might miss is a claim.
 LAUNCH = None
 EMAIL = "matthew@kerrandcompanyholdings.com"
 COMPANY_URL = "https://kerrandcompanyholdings.com/"
-# Our own Plausible server (RULES 82, CEO 2026-12-03): the script file names the site, so no data-domain attribute.
-# Snippet exactly as in ~/ops/launch/ORG/PLAUSIBLE-SELFHOST-SNIPPETS.md, section 2026-12-03.
+# The script from our Plausible server names the site, so it needs no data-domain attribute.
 ANALYTICS_SCRIPT = "https://stats.kerrandcompanyholdings.com/js/pa-Sr_NO40JITys6wqFyAiaf.js"
 ANALYTICS = ("<!-- Privacy-friendly analytics by Plausible -->\n"
              f'<script async src="{ANALYTICS_SCRIPT}"></script>\n'

@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 
 from build import ORIGIN
 
-# Our own Plausible server's script for bookbreaker.bet (RULES 82). Pinned here, not imported, so a wrong id fails.
+# Pin the script from our Plausible server here so the test catches a wrong ID.
 ANALYTICS_SRC = 'https://stats.kerrandcompanyholdings.com/js/pa-Sr_NO40JITys6wqFyAiaf.js'
 ANALYTICS_INIT = 'plausible.init()'
 from pages import PUBLISHED_ISO, SITE_CHECKED, SITE_CHECKED_ISO

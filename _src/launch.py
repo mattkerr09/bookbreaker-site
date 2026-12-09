@@ -32,10 +32,9 @@ ICONS = ['icon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-512.png']
 MARK = ('<svg class="mark" viewBox="0 0 64 64" aria-hidden="true">' +
         (ASSETS / 'icon.svg').read_text().split('>', 1)[1].strip().removesuffix('</svg>').replace('sgTile', 'sgTileM') +
         '</svg>')
-# Bing gives each domain its own verification code; the new one is added on launch day (Matthew's Bing sign-in).
+# Bing gives each domain its own verification code. Add the new code on launch day.
 BING = re.compile(r'<meta name="msvalidate\.01" content="[^"]*" />\n')
-# The analytics script file names bookbreaker.bet, so it must not travel. streakgauge.com gets its own snippet from our
-# Plausible server when the domain exists (CEO, LAUNCH-READINESS.md); until then the copy carries no analytics.
+# The analytics script names bookbreaker.bet. Leave analytics out of the copy until streakgauge.com has its own snippet.
 ANALYTICS = ''
 
 

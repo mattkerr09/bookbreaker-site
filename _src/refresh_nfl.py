@@ -1,25 +1,27 @@
 """Tuesday refresh of the 2026 NFL sections: download, verify, point the build at the new read, rebuild, gate.
 
 Usage: python3 _src/refresh_nfl.py            (download into a fresh dated folder, then build and gate)
-It never commits or pushes. It prints VERDICT GREEN or VERDICT RED as its last line and exits 0 only on GREEN;
-the caller commits by exact path only after reading that line (memory: gate before commit).
+It prints VERDICT GREEN or VERDICT RED as its last line and exits 0 only on GREEN.
 """
 from __future__ import annotations
 
 import csv
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
+from nfl_2026 import NFL_DATA_ROOT
+
 SOURCE = Path(__file__).resolve().parent
 SITE = SOURCE.parent
 CONFIG = SOURCE / 'data' / 'nfl_2026.json'
-DATA_ROOT = Path('/Users/matthewkerr/bb-lab/research/nfl/data')
-DOWNLOADS_LOG = Path('/Users/matthewkerr/ops/launch/ORG/DOWNLOADS-LOG.md')
+DOWNLOADS_LOG = Path(os.environ.get('BOOKBREAKER_NFL_DOWNLOADS_LOG',
+                                    Path.home() / 'ops' / 'launch' / 'ORG' / 'DOWNLOADS-LOG.md'))
 FILES = {
     'stats_player_week_2026.csv': 'https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv',
     'games.csv': 'https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv',
@@ -49,7 +51,7 @@ def main() -> None:
     now = time.gmtime()
     stamp, read = time.strftime('%Y-%m-%dT%H:%M:%SZ', now), time.strftime('%Y-%m-%d', now)
     old = json.loads(CONFIG.read_text())
-    folder = DATA_ROOT / f'nflverse-{read}'
+    folder = NFL_DATA_ROOT / f'nflverse-{read}'
     if folder.exists():
         fail(f'{folder} already exists; a read is never overwritten')
     folder.mkdir()
@@ -66,15 +68,15 @@ def main() -> None:
             fail(f'{name} lacks {missing}')
     (folder / 'MANIFEST.tsv').write_text('file\turl\tbytes\tsha256\tread\n' + ''.join(
         f'{n}\t{u}\t{b}\t{h}\t{stamp}\n' for n, u, b, h in manifest) + 'licence\tCC BY 4.0 (nflverse-data)\t\t\t\n')
-    before, after = counts(Path(old['dir'])), counts(folder)
+    before, after = counts(NFL_DATA_ROOT / old['dir']), counts(folder)
     print(f'2026 player rows {before[0]} -> {after[0]}; completed 2026 games {before[1]} -> {after[1]}')
     if after[0] < before[0] or after[1] < before[1]:
         fail('the new read holds fewer 2026 rows or games than the last one')
     with DOWNLOADS_LOG.open('a') as log:
-        log.write(f'\n- {stamp}, BookBreaker (Tuesday NFL refresh, refresh_nfl.py), RULES 70: '
+        log.write(f'\n- {stamp}, BookBreaker Tuesday NFL refresh: '
                   + ', '.join(f'{n} {b:,} bytes' for n, _, b, _ in manifest)
                   + f' from nflverse-data GitHub releases (CC BY 4.0). Saved to {folder}/ with MANIFEST.tsv.\n')
-    CONFIG.write_text(json.dumps({'dir': str(folder), 'read': read}) + '\n')
+    CONFIG.write_text(json.dumps({'dir': folder.name, 'read': read}) + '\n')
     for step in ([sys.executable, str(SOURCE / 'build.py')], [sys.executable, str(SOURCE / 'check.py')],
                  [sys.executable, '-m', 'unittest', 'discover', '-s', str(SOURCE / 'tests')]):
         result = subprocess.run(['nice', '-n', '19', *step], cwd=SITE, text=True, capture_output=True)
