@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Iterable
+from hashlib import sha256
 from itertools import groupby
 from statistics import mean, median
 
@@ -27,6 +29,57 @@ POSITION_FIELDS['TE'] = POSITION_FIELDS['WR']
 ROLE_FIELD = {'QB': 'attempts', 'RB': 'carries', 'WR': 'targets', 'TE': 'targets'}
 ROLE_LABEL = {'QB': 'pass attempts', 'RB': 'carries', 'WR': 'targets', 'TE': 'targets'}
 ROLE_SINGULAR = {'QB': 'pass attempt', 'RB': 'carry', 'WR': 'target', 'TE': 'target'}
+
+OPPONENT_CAVEATS = (
+    'The mix of opponents differed at home and away.',
+    'His home and away games came against different sets of teams.',
+    'He saw a different mix of teams on the road than he did at home.',
+    'The opponents in his home games were a different mix from those in his away games.',
+    'The two groups played a different mix of opponents.',
+    'Who he played at home differed from who he played away.',
+    'The away games had a different set of opponents from the home games.',
+    'Some teams appear in one group only.',
+)
+SEASON_CAVEATS = (
+    'Only 2025 games set the mark and the band.',
+    'The mark and band come from his 2025 log alone.',
+    'Both values, the band and the mark, use 2025 results only.',
+    'His 2025 mark and band stayed fixed when the 2026 games were added.',
+    'His games in 2025 fixed both the mark and the band for 2026.',
+    'Nothing from 2026 went into his 2025 mark or band.',
+    'The band and mark were set before 2026 play began, using only his 2025 games.',
+    'The 2025 log is the only source for the mark and its band.',
+)
+WILSON_CAVEATS = (
+    'The Wilson range shows which rates fit the count if each game had the same chance of reaching the mark. '
+    'A few games can leave a wide range.',
+    'With so few games, the share that reached the mark gives only a rough idea of the rate. '
+    'The Wilson range shows that doubt, using the same chance for each game.',
+    'Read the Wilson range as a span of rates that could fit the game count. '
+    'It uses the idea that the chance of reaching the mark stays the same from game to game.',
+    'A count from a short log leaves room for a higher or lower rate. '
+    'The Wilson range shows how much room there is if the games share one rate.',
+    'The rate could be quite a bit above or below the share in the table. '
+    'The Wilson range shows how far it might be if each game has the same chance.',
+    'A few game results leave doubt about how often the mark is reached. '
+    'The Wilson range gives a span of rates that fit those results when each game has the same chance.',
+    'Think of the Wilson range as the rates the count leaves open. '
+    'It can be wide with a small log and treats the chance of reaching the mark as steady across games.',
+    'The Wilson range puts limits on which rates fit this small set of games. '
+    'The math uses one chance of reaching the mark for every game.',
+)
+
+
+def english_list(items: Iterable[str]) -> str:
+    words = list(items)
+    if len(words) < 2:
+        return ''.join(words)
+    return ', '.join(words[:-1]) + ' and ' + words[-1]
+
+
+def note_variant(slug: str, note: str, variants: tuple[str, ...]) -> str:
+    key = sha256(f'{slug}:{note}'.encode()).digest()
+    return variants[int.from_bytes(key, 'big') % len(variants)]
 
 
 def join_games(rows: list[dict], schedule: dict, p: dict) -> list[dict]:
@@ -66,23 +119,26 @@ def player_reports(rows: list[dict] | None = None, players: list[dict] = PLAYER_
         now = join_games(logs_2026[p['player_id']], schedule_2026, p)
         current = [g for g in joined if g['season'] == 2025]
         scores = [g['yards'] for g in current]
-        lines = thresholds(p['median'])
-        t = lines[1]
-        last = rate(scores[-10:], t)
-        later = held_up({'player': [dict(points=g['yards']) for g in joined]}, t, 10)[band(last['k'], last['n'])]
+        lines = thresholds(p['median']) if len(scores) > 1 and p['median'] > 0 else ()
+        t = lines[1] if lines else None
+        last = rate(scores[-10:], t) if t is not None else None
+        later = (held_up({'player': [dict(points=g['yards']) for g in joined]}, t, 10)[band(last['k'], last['n'])]
+                 if last is not None else None)
         split_groups = [('Home', [g for g in current if g['site'] == 'home']),
                         ('Away', [g for g in current if g['site'] == 'away']),
                         ('Division', [g for g in current if g['division']]),
                         ('Other opponents', [g for g in current if not g['division']])]
-        splits = {label: rate([g['yards'] for g in games], t) if games else None for label, games in split_groups}
+        splits = {label: rate([g['yards'] for g in games], t) if games and t is not None else None
+                  for label, games in split_groups}
         longest = running = 0
         for value in scores:
-            running = running + 1 if value >= t else 0
+            running = running + 1 if t is not None and value >= t else 0
             longest = max(longest, running)
         reports[p['player_id']] = dict(games=current, scores=scores, threshold=t, thresholds=lines,
-                                       last=last, season=rate(scores, t), later=later, splits=splits,
+                                       last=last, season=rate(scores, t) if t is not None else None,
+                                       later=later, splits=splits,
                                        longest=longest, total=sum(scores), now=now, through=through,
-                                       now_rate=rate([g['yards'] for g in now], t) if now else None)
+                                       now_rate=rate([g['yards'] for g in now], t) if now and t is not None else None)
     return reports
 
 
@@ -99,6 +155,13 @@ def team_players(code: str, players: list[dict] = PLAYER_PAGES) -> str:
 def player_answer(p: dict, r: dict) -> str:
     stat = p['stat'].replace('_', ' ')
     name, games, last, t = p['name'], r['games'], r['last'], r['threshold']
+    if not games:
+        return f"The 2025 regular season log has no games for {name}."
+    if len(games) == 1:
+        game = games[0]
+        return f"{name} had {game['yards']:,} {stat} {game_at(game)} in his only listed game of 2025."
+    if last is None:
+        return f"{name} had {r['total']:,} {stat} across {len(games)} recorded games in 2025."
     if len(games) <= 10:
         return (f"{name} opened his 2025 log with {games[0]['yards']:,} {stat} {game_at(games[0])}. "
                 f"He finished with {games[-1]['yards']:,} {game_at(games[-1])} and {r['total']:,} across the season. "
@@ -127,8 +190,10 @@ def peak_note(games: list[dict], stat: str, total: int) -> tuple[float, str, str
     peaks = [g for g in games if g['yards'] == high]
     share = high / total if total > 0 else 0
     if total <= 0:
-        return (0, f'Where did he reach {high:,} yards?',
-                f'He reached a season high of {high:,} {stat} {game_at(peaks[0])}. '
+        where = (game_at(peaks[0]) if len(peaks) == 1
+                 else 'in Weeks ' + english_list(str(g['week']) for g in peaks))
+        return (0, 'Where did he set his season high?',
+                f'His season high was {high:,} {stat} {where}. '
                 f'His total across {len(games)} games was {total:,} yards.')
     if len(peaks) == 1:
         best = peaks[0]
@@ -141,7 +206,7 @@ def peak_note(games: list[dict], stat: str, total: int) -> tuple[float, str, str
             text = (f"He set his 2025 high of {high:,} {stat} {game_at(best)}, good for {share:.1%} of his "
                     f"{total:,} yards. His next best was {other['yards']:,} {game_at(other)}.")
     else:
-        weeks = ', '.join(str(g['week']) for g in peaks)
+        weeks = english_list(str(g['week']) for g in peaks)
         text = (f"Weeks {weeks} each gave him {high:,} {stat}, tied for his 2025 high. "
                 f"Together they supplied {len(peaks) * high:,} of his {total:,} yards, "
                 f"or {len(peaks) * share:.1%}.")
@@ -216,8 +281,14 @@ def log_notes(p: dict, r: dict) -> list[tuple[str, str]]:
     """Lead with a team change or the strongest contrast relative to this log."""
     games, mid = r['games'], p['median']
     stat = p['stat'].replace('_', ' ')
-    notes = [peak_note(games, stat, r['total']), run_note(games, mid, stat),
-             role_note(games, p['position'], stat), change_note(games, mid, stat)]
+    if len(games) < 2:
+        return []
+    notes = [peak_note(games, stat, r['total'])]
+    if any(g['yards'] >= mid for g in games):
+        notes.append(run_note(games, mid, stat))
+    notes.append(role_note(games, p['position'], stat))
+    if mid > 0:
+        notes.append(change_note(games, mid, stat))
     stints = [list(group) for team, group in groupby(games, key=lambda g: g['team'])]
     if len(stints) > 1:
         earlier, later = stints[-2:]
@@ -261,7 +332,7 @@ def opponent_note(games: list[dict], stat: str, position: str) -> str:
                     f"{most['yards']:,} {stat}. With fewer than {most[field]}, his other {len(few)} games "
                     f"produced {sum(g['yards'] for g in few):,} yards, or {mean(g['yards'] for g in few):.1f} per game.")
         else:
-            weeks = ', '.join(str(g['week']) for g in many)
+            weeks = english_list(str(g['week']) for g in many)
             text = (f"Weeks {weeks} each brought {most[field]} {label}, his most in a game. "
                     f"Those {len(many)} games gave him {yards:,} {stat}, and the other {len(few)} games "
                     f"gave him {sum(g['yards'] for g in few):,}. The averages were {yards / len(many):.1f} "
@@ -279,7 +350,7 @@ def opponent_note(games: list[dict], stat: str, position: str) -> str:
     return f'<p>{e(text)}</p>'
 
 
-def marks_note(r: dict) -> str:
+def marks_note(p: dict, r: dict) -> str:
     lower, middle, upper = r['thresholds']
     below = [g for g in r['games'] if lower <= g['yards'] < middle]
     above = [g for g in r['games'] if middle <= g['yards'] < upper]
@@ -287,12 +358,24 @@ def marks_note(r: dict) -> str:
         text = f"All three marks from {lower} to {upper} yards counted the same {r['season']['k']} games."
     elif len(above) >= len(below):
         sample = above[-1]
-        text = (f"Moving from {middle} to {upper} yards drops {len(above)} from his count of {r['season']['k']}. "
-                f"The latest game between those marks was {sample['yards']:,} yards {game_at(sample)}.")
+        text = note_variant(p['slug'], 'higher mark', (
+            f"Moving from {middle} to {upper} yards drops {len(above)} of {r['season']['k']} games. "
+            f"The latest to drop was his {sample['yards']:,} yards {game_at(sample)}.",
+            f"Of the {r['season']['k']} games that reached {middle} yards, {len(above)} fell short of {upper}. "
+            f"The latest was {sample['yards']:,} yards {game_at(sample)}.",
+            f"Take his {sample['yards']:,} yards {game_at(sample)}. "
+            f"It was the latest of {len(above)} in his count of {r['season']['k']} at {middle} that missed {upper}.",
+        ))
     else:
         sample = below[-1]
-        text = (f"The {lower}-yard mark adds {len(below)} to his count of {r['season']['k']} at {middle}. "
-                f"That includes his {sample['yards']:,}-yard game {game_at(sample)}.")
+        text = note_variant(p['slug'], 'lower mark', (
+            f"At {lower} yards he adds {len(below)} games to his {r['season']['k']} at {middle}. "
+            f"That includes his {sample['yards']:,} yards {game_at(sample)}.",
+            f"His {sample['yards']:,} yards {game_at(sample)} cleared {lower} but fell short of {middle}. "
+            f"The lower mark adds {len(below)} to his count of {r['season']['k']}.",
+            f"His count of {r['season']['k']} at {middle} yards grows by {len(below)} if the mark is {lower}. "
+            f"Among the added games is {sample['yards']:,} yards {game_at(sample)}.",
+        ))
     return f'<p>{e(text)}</p>'
 
 
@@ -337,6 +420,12 @@ def now_section(p: dict, r: dict) -> str:
                else f'{e(name)} had {total:,} {stat} {e(game_at(latest))} in his only listed game.')
     if latest != high:
         context += f' His latest brought {latest["yards"]:,} {e(game_at(latest))}.'
+    headers = ['Week', 'Date', 'Opponent', 'Home or away', stat.capitalize()]
+    rows = [[cell(g['week'], True), cell(g['date']), cell(TEAM_BY_CODE[g['opponent']]['name']),
+             cell(g['site'].capitalize()), cell(g['yards'])] for g in now]
+    caption = f'{name}: 2026 log through Week {latest["week"]}'
+    if now_rate is None:
+        return head + f'<p>For games completed by {through}, {context}</p>' + table(headers, rows, caption) + '</section>'
     if len(now) > 1 and not now_rate['k']:
         context += f' His high was {t - high["yards"]:,} yards short of {t}.'
     elif now_rate['k'] > 1 and p['position'] != 'QB':
@@ -358,17 +447,17 @@ def now_section(p: dict, r: dict) -> str:
         comparison = f'That share fell from {prior}'
     else:
         comparison = f'That share matches {prior}'
-    rows = [[cell(g['week'], True), cell(g['date']), cell(TEAM_BY_CODE[g['opponent']]['name']),
-             cell(g['site'].capitalize()), cell(g['yards']), cell('Yes' if g['yards'] >= t else 'No')] for g in now]
+    for row, g in zip(rows, now):
+        row.append(cell('Yes' if g['yards'] >= t else 'No'))
+    caveat = note_variant(p['slug'], '2026', SEASON_CAVEATS)
     return (head + f'<p>For games completed by {through}, {context} '
             f'He reached {t}+ {stat} in {count_text(now_rate)}. '
-            f'Wilson 95% range: {interval(now_rate)}. {comparison}</p>' +
-            table(['Week', 'Date', 'Opponent', 'Home or away', stat.capitalize(), f'Reached {t}+'], rows,
-                  f'{name}: 2026 log through Week {latest["week"]}') + '</section>')
+            f'Wilson 95% range: {interval(now_rate)}. {comparison} {e(caveat)}</p>' +
+            table([*headers, f'Reached {t}+'], rows, caption) + '</section>')
 
 
 def player_sources() -> str:
-    weekly = ', '.join(f'<a href="{e(url)}">{year}</a>' for year, url in zip((2024, 2025), PLAYER_SOURCES))
+    weekly = english_list(f'<a href="{e(url)}">{year}</a>' for year, url in zip((2024, 2025), PLAYER_SOURCES))
     return ('<section class="sources"><h2>Sources</h2><ul>'
         f'<li>nflverse player logs: {weekly} read {PLAYER_READ}. '
         f'<a href="{e(PLAYER_2026_SOURCE)}">2026</a> read {PLAYER_2026_READ}.</li>'
@@ -376,11 +465,48 @@ def player_sources() -> str:
         '<li><a href="/nfl-player-stats/#method">Player page method</a>.</li>' + nfl_credit() + '</ul></section>')
 
 
-def player_body(p: dict, r: dict) -> str:
+def marks_section(p: dict, r: dict) -> str:
     name, stat, t = p['name'], p['stat'].replace('_', ' '), r['threshold']
-    fields = POSITION_FIELDS[p['position']]
-    rows = [[cell(g['week'], True), cell(g['date']), cell(TEAM_BY_CODE[g['opponent']]['name']),
-             cell(g['site'].capitalize()), *[cell(g[key]) for key, label in fields]] for g in r['games']]
+    games = r['games']
+    home, away = ([g for g in games if g['site'] == site] for site in ('home', 'away'))
+    split_note = ''
+    if home and away:
+        home_avg, away_avg = (mean(g['yards'] for g in group) for group in (home, away))
+        if home_avg >= away_avg:
+            best = max(away, key=lambda g: g['yards'])
+            averages = note_variant(p['slug'], 'home average', (
+                f'His home games averaged {home_avg:.1f} {stat}, compared with {away_avg:.1f} away.',
+                f'On the road he averaged {away_avg:.1f} {stat} per game. His average at home was {home_avg:.1f}.',
+                f'He had {home_avg:.1f} {stat} per home game and {away_avg:.1f} per away game.',
+                f'Away from home he averaged {away_avg:.1f} {stat}. In his home games the figure was {home_avg:.1f}.',
+            ))
+            best_game = note_variant(p['slug'], 'away high', (
+                f'His best away game was {best["yards"]:,} {game_at(best)}.',
+                f'He topped out at {best["yards"]:,} away from home, {game_at(best)}.',
+                f'On the road, his high came {game_at(best)}. He had {best["yards"]:,} yards.',
+                f'The most he had in any away game was {best["yards"]:,} yards, {game_at(best)}.',
+            ))
+        else:
+            best = max(home, key=lambda g: g['yards'])
+            averages = note_variant(p['slug'], 'away average', (
+                f'In {len(away)} away games he averaged {away_avg:.1f} {stat}. He averaged {home_avg:.1f} at home.',
+                f'His home average was {home_avg:.1f} {stat}. Across {len(away)} games away he averaged {away_avg:.1f}.',
+                f'He averaged {home_avg:.1f} {stat} per home game and {away_avg:.1f} over {len(away)} away games.',
+                f'He had {away_avg:.1f} {stat} per game in {len(away)} games away. At home he averaged {home_avg:.1f}.',
+            ))
+            best_game = note_variant(p['slug'], 'home high', (
+                f'At home he had up to {best["yards"]:,} {game_at(best)}.',
+                f'His best at home came {game_at(best)}, with {best["yards"]:,} yards.',
+                f'He posted his home high of {best["yards"]:,} yards {game_at(best)}.',
+                f'He had {best["yards"]:,} yards {game_at(best)}, his most in a home game.',
+            ))
+        if {g['opponent'] for g in home} != {g['opponent'] for g in away}:
+            caveat = note_variant(p['slug'], 'opponents', OPPONENT_CAVEATS)
+        else:
+            caveat = 'He faced the same teams at home and away.'
+        split_note = f'<p class="player-split">{e(averages)} {e(best_game)} {e(caveat)}</p>'
+    if t is None:
+        return f'<h2>{e(name)} at home and away</h2>{split_note}' if split_note else ''
     cards = []
     for label, line in zip(('Lower', 'Median', 'Upper'), r['thresholds']):
         counts = []
@@ -392,52 +518,68 @@ def player_body(p: dict, r: dict) -> str:
                            f'{name}: {line}+ {stat}') + '</section>')
     split_rows = [[cell(label, True), cell(count_text(row) if row else 'No played games'),
                    cell(interval(row) if row else 'No range')] for label, row in r['splits'].items()]
-    games = r['games']
-    home, away = ([g for g in games if g['site'] == site] for site in ('home', 'away'))
-    split_note = ''
-    if home and away:
-        home_avg, away_avg = (mean(g['yards'] for g in group) for group in (home, away))
-        if home_avg >= away_avg:
-            best = max(away, key=lambda g: g['yards'])
-            text = (f'His home games averaged {home_avg:.1f} {stat}, compared with {away_avg:.1f} away. '
-                    f'His best away game was {best["yards"]:,} {game_at(best)}.')
-        else:
-            best = max(home, key=lambda g: g['yards'])
-            text = (f'In {len(away)} away games he averaged {away_avg:.1f} {stat}. He averaged {home_avg:.1f} at home, '
-                    f'where he had up to {best["yards"]:,} {game_at(best)}.')
-        split_note = f'<p>{e(text)}</p>'
     later = r['later']
     held = ('<strong>Too few past spots to tell</strong>. The check needs 15 later games.' if later['too_few'] else
             f'He reached {t}+ yards in <strong>{count_text(later)}</strong> later games. Wilson 95% range: {interval(later)}.')
-    team_links = ', '.join(team_link(code) for code in p['teams'])
-    peers = [other for other in PLAYER_PAGES if other['player_id'] != p['player_id']
-             and other['position'] == p['position'] and set(p['teams']) & set(other['teams'])][:2]
-    notes = log_notes(p, r)
-    faqs = [(question, f'<p>{e(text)}</p>') for question, text in notes[1:]]
-    return (f'<article><section class="hero search-hero"><h1>{e(p["title"])}</h1>'
-            f'<p class="lede">{e(player_answer(p, r))}</p>'
-            f'<p class="byline">Checked {p["checked"]} · By Matthew Kerr, who makes BookBreaker</p>' + cta(True) +
-            '</section><div class="search-body player-body">'
-            f'<p class="player-team">{e(name)} · {p["position"]} · 2025 teams: {team_links}.</p>' +
-            player_chart(p, r) + f'<p class="player-observation">{e(notes[0][1])}</p>'
-            f'<h2>{e(name)} game log</h2>' +
-            table(['Week', 'Date', 'Opponent', 'Home or away', *[label for key, label in fields]], rows,
-                  f'{name}: 2025 log from Week {games[0]["week"]} through Week {games[-1]["week"]}') +
-            opponent_note(games, stat, p['position']) +
-            f'<h2>{e(name)} at three yardage marks</h2>' + marks_note(r) +
+    n, label = r['last']['n'], later['band'].lower()
+    band_text = note_variant(p['slug'], 'band label', (
+        f'Band for his last {n} games of 2025: {label}',
+        f'Final {n} games of 2025: {label} band',
+        f'{label} band from his final {n} games in 2025',
+        f'{label} band across his last {n} played games of 2025',
+        f'He ended 2025 in the {label} band for his last {n} games',
+        f'The {label} band covers his last {n} games from 2025',
+        f'His closing {n} games in 2025 fell in the {label} band',
+        f'The last {n} games of 2025 put him in the {label} band',
+    ))
+    wilson = note_variant(p['slug'], 'wilson', WILSON_CAVEATS)
+    season = note_variant(p['slug'], 'held', SEASON_CAVEATS)
+    return (f'<h2>{e(name)} at three yardage marks</h2>' + marks_note(p, r) +
+            f'<p class="player-range-note">{e(wilson)}</p>' +
             '<div class="threshold-grid">' + ''.join(cards) + '</div>' +
             f'<h2>{e(name)} splits at {t}+ yards</h2>' + split_note +
             table(['2025 split', f'Reached {t}+', 'Wilson 95% range'], split_rows,
                   f'{name}: splits across {len(home)} home and {len(away)} away games') +
             f'<section class="held-card"><h2>Held up later for {e(name)}</h2><p>{held}</p>'
-            f'<p>{t}+ {stat} · {later["band"].lower()} band · '
+            f'<p>{t}+ {stat} · {e(band_text)} · '
             f'Past spots with later games: {later["spots"]} · Later games: {later["n"]}. '
-            'Horizon: 5 played games.</p>'
-            '<p><a href="/nfl-player-stats/#later">2024 and 2025 method</a>.</p></section>' +
-            now_section(p, r) + faq(faqs) + player_sources() +
+            f'Horizon: 5 played games.</p><p>{e(season)} '
+            '<a href="/nfl-player-stats/#later">2024 and 2025 method</a>.</p></section>')
+
+
+def player_body(p: dict, r: dict) -> str:
+    name, stat, games = p['name'], p['stat'].replace('_', ' '), r['games']
+    teams = sorted({g['team'] for g in games})
+    notes = log_notes(p, r)
+    log = ''
+    if games:
+        fields = POSITION_FIELDS[p['position']]
+        rows = [[cell(g['week'], True), cell(g['date']), cell(TEAM_BY_CODE[g['opponent']]['name']),
+                 cell(g['site'].capitalize()), *[cell(g[key]) for key, label in fields]] for g in games]
+        team_links = english_list(team_link(code) for code in teams)
+        log = f'<p class="player-team">{e(name)} · {p["position"]} · 2025 teams: {team_links}.</p>'
+        if len(games) == 1:
+            caption = f'{name}: 2025 log for Week {games[0]["week"]}'
+        else:
+            caption = f'{name}: 2025 log from Week {games[0]["week"]} through Week {games[-1]["week"]}'
+            log += player_chart(p, r)
+        if notes:
+            log += f'<p class="player-observation">{e(notes[0][1])}</p>'
+        log += (f'<h2>{e(name)} game log</h2>' +
+                table(['Week', 'Date', 'Opponent', 'Home or away', *[label for key, label in fields]], rows, caption) +
+                opponent_note(games, stat, p['position']))
+    peers = [other for other in PLAYER_PAGES if other['player_id'] != p['player_id']
+             and other['position'] == p['position'] and set(teams) & set(other['teams'])][:2]
+    faqs = [(question, f'<p>{e(text)}</p>') for question, text in notes[1:]]
+    return (f'<article><section class="hero search-hero"><h1>{e(p["title"])}</h1>'
+            f'<p class="lede">{e(player_answer(p, r))}</p>'
+            f'<p class="byline">Checked {p["checked"]} · By Matthew Kerr, who makes BookBreaker</p>' + cta(True) +
+            '</section><div class="search-body player-body">' +
+            log + marks_section(p, r) + now_section(p, r) +
+            (faq(faqs) if faqs else '') + player_sources() +
             '<section class="onward"><h2>More player stats</h2><ul>'
             '<li><a href="/nfl-player-stats/">All eligible NFL player logs</a></li>' +
-            ''.join(f'<li>{team_link(code)} scoring</li>' for code in p['teams']) +
+            ''.join(f'<li>{team_link(code)} scoring</li>' for code in teams) +
             ''.join(f'<li>{player_link(other)} · {other["position"]}</li>' for other in peers) +
             '<li><a href="/does-a-player-streak-hold-up/">Player yards shown versus later</a></li>'
             '<li><a href="/is-a-10-game-trend-reliable/">Reading a short-window range</a></li>'
@@ -449,7 +591,7 @@ def carry_rows(reports: dict) -> list[dict]:
     pooled = [dict(band=label, players=0, shown_k=0, shown_n=0, k=0, n=0) for label in BANDS]
     for p in PLAYER_PAGES:
         r = reports[p['player_id']]
-        if not r['now']:
+        if r['now_rate'] is None:
             continue
         row = pooled[band(r['last']['k'], r['last']['n'])]
         row['players'] += 1
@@ -480,8 +622,11 @@ def player_index_body(reports: dict) -> str:
         rows = []
         for p in players:
             r = reports[p['player_id']]
-            rows.append([f'<th scope="row">{player_link(p)}</th>', cell(', '.join(p['teams'])), cell(len(r['games'])),
-                         cell(f'{p["median"]:g}'), cell(r['threshold']), cell(count_text(r['last'])), cell(interval(r['last']))])
+            last = r['last']
+            summary = ([f'{p["median"]:g}', r['threshold'], count_text(last), interval(last)]
+                       if last is not None else ['No median shown', 'No mark', 'No count', 'No range'])
+            rows.append([f'<th scope="row">{player_link(p)}</th>', cell(english_list(p['teams'])), cell(len(r['games'])),
+                         *[cell(value) for value in summary]])
         sections.append(f'<h2 id="{position.lower()}">{label}: {len(players)} players</h2>' +
                         table(['Player', '2025 team', 'Games', 'Median yards', 'Rounded mark', 'Last 10 at mark',
                                'Wilson 95% range'], rows, f'2025 {label.lower()}: main yards stat'))
