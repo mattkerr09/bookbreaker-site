@@ -112,13 +112,15 @@ card, the gauge mark and icons from `_launch/streakgauge-assets/`, and its own o
 and the IndexNow key file. Its gate checks the new site for the old name and domain, as well as the usual site rules.
 `_launch/build-streakgauge.sh` rebuilds the local copy at ~/streakgauge-site (a git repo with no remote yet).
 
-Launch-day order (WIN-PLAN section 8):
+### Launch-day steps
+
 1. Matthew buys streakgauge.com (his card; .com only).
 2. Create the GitHub repo for the site, add it as the remote of ~/streakgauge-site, push, turn on Pages with the custom
    domain, and point the domain's DNS at Pages. Rebuild first with `build-streakgauge.sh` so it carries the latest pages.
 3. Matthew adds the site in Plausible and verifies it in Bing Webmaster and Search Console (his sign-ins). Put the new
    Bing code into the page shell's msvalidate meta (the launch build strips bookbreaker.bet's code), rebuild, push.
 4. Turn on the bookbreaker.bet redirect (Plan A above), run `redirects.py --verify`, send IndexNow for the new site.
-5. Re-run the name checks (WIN-PLAN section 7) the same day; then the Dodo product form (DODO-PRODUCT-FORM.md).
+5. Re-run the name checks that day. Then fill in the product form in Dodo.
+
 Still missing before launch: terms (a draft goes to Matthew; new legal text is his), and present-tense copy once the app
 really ships (the pages say "in development" until then).

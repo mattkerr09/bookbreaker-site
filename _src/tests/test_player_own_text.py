@@ -25,7 +25,7 @@ MAIN = re.compile(r'<main\b[^>]*>(.*?)</main>', re.S | re.I)
 
 
 def player_trigrams(source: str) -> set[str]:
-    # The prose and shingle rules from ops/bin/similarity-gate.py, on every main.
+    # Apply the prose and shingle rules from the shared similarity check to each main.
     main = MAIN.search(source)[1]
     main = re.sub(r'<(script|style|head|nav|footer|header)[^>]*>.*?</\1>', ' ', main, flags=re.S | re.I)
     main = re.sub(r'<!--.*?-->', ' ', main, flags=re.S)

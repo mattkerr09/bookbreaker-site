@@ -156,9 +156,9 @@ class BuildAndPageTests(unittest.TestCase):
                 'Linemate': 'https://apps.apple.com/us/app/id1635246793',
                 'PropsMadness': 'https://www.propsmadness.com/',
                 'Dimers Pro': 'https://www.dimers.com/subscription',
-                'Method': 'PLAN-FIXES.md, section 1',
-                'NBA': 'PLAN-FIXES.md, section 2',
-                'NFL': 'PLAN-FIXES.md, section 2',
+                'Method': 'method',
+                'NBA': 'browser-test',
+                'NFL': 'browser-test',
             }
             self.assertIn(entry['subject'], expected_sources)
             self.assertEqual(entry['source'], expected_sources[entry['subject']])

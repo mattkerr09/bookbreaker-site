@@ -67,11 +67,12 @@ def nfl_credit() -> str:
 
 # Rival betting-research apps and sites are named and dated, never linked.
 NO_LINK_HOSTS = {"apps.apple.com", "www.dimers.com", "www.propsmadness.com"}
-# Internal working files are cited by what they are, not by file name.
+# Keep these sources in their published order before URL sources.
 PUBLIC_SOURCE = {
-    "PLAN-FIXES.md, section 1": '<a href="/nfl-player-stats/#method">BookBreaker method</a>',
-    "PLAN-FIXES.md, section 2": "BookBreaker browser test of the league game-log pages",
+    "method": '<a href="/nfl-player-stats/#method">BookBreaker method</a>',
+    "browser-test": "BookBreaker browser test of the league game-log pages",
 }
+PUBLIC_SOURCE_ORDER = {key: index for index, key in enumerate(PUBLIC_SOURCE)}
 
 
 def source_linked(url: str) -> bool:
@@ -86,7 +87,8 @@ def source_shown(url: str) -> str:
 
 
 def sources(keys: list[str], extra: list[str] = ()) -> str:
-    reads = sorted({(FACTS[key]["source"], FACTS[key]["readAt"]) for key in keys})
+    reads = sorted({(FACTS[key]["source"], FACTS[key]["readAt"]) for key in keys},
+                   key=lambda read: (PUBLIC_SOURCE_ORDER.get(read[0], len(PUBLIC_SOURCE_ORDER)), read))
     entries = []
     for url, date in reads:
         label = (PUBLIC_SOURCE[url] if url in PUBLIC_SOURCE else

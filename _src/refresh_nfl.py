@@ -20,8 +20,6 @@ from nfl_2026 import NFL_DATA_ROOT
 SOURCE = Path(__file__).resolve().parent
 SITE = SOURCE.parent
 CONFIG = SOURCE / 'data' / 'nfl_2026.json'
-DOWNLOADS_LOG = Path(os.environ.get('BOOKBREAKER_NFL_DOWNLOADS_LOG',
-                                    Path.home() / 'ops' / 'launch' / 'ORG' / 'DOWNLOADS-LOG.md'))
 FILES = {
     'stats_player_week_2026.csv': 'https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv',
     'games.csv': 'https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv',
@@ -72,10 +70,14 @@ def main() -> None:
     print(f'2026 player rows {before[0]} -> {after[0]}; completed 2026 games {before[1]} -> {after[1]}')
     if after[0] < before[0] or after[1] < before[1]:
         fail('the new read holds fewer 2026 rows or games than the last one')
-    with DOWNLOADS_LOG.open('a') as log:
-        log.write(f'\n- {stamp}, BookBreaker Tuesday NFL refresh: '
-                  + ', '.join(f'{n} {b:,} bytes' for n, _, b, _ in manifest)
-                  + f' from nflverse-data GitHub releases (CC BY 4.0). Saved to {folder}/ with MANIFEST.tsv.\n')
+    downloads_log = os.environ.get('BOOKBREAKER_NFL_DOWNLOADS_LOG')
+    if downloads_log:
+        with Path(downloads_log).open('a') as log:
+            log.write(f'\n- {stamp}, BookBreaker Tuesday NFL refresh: '
+                      + ', '.join(f'{n} {b:,} bytes' for n, _, b, _ in manifest)
+                      + f' from nflverse-data GitHub releases (CC BY 4.0). Saved to {folder}/ with MANIFEST.tsv.\n')
+    else:
+        print('The refresh was not logged.')
     CONFIG.write_text(json.dumps({'dir': folder.name, 'read': read}) + '\n')
     for step in ([sys.executable, str(SOURCE / 'build.py')], [sys.executable, str(SOURCE / 'check.py')],
                  [sys.executable, '-m', 'unittest', 'discover', '-s', str(SOURCE / 'tests')]):

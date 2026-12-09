@@ -11,7 +11,7 @@ The website for BookBreaker, a planned sports statistics app for Mac and Windows
 The build reads local nflverse data from `bb-lab/research/nfl/data` under your home folder by default.
 Set `BOOKBREAKER_NFL_DATA_DIR` to use a different folder. It contains `games.csv`, the
 `nflverse-player-week` folder, and the dated folder named in `_src/data/nfl_2026.json`.
-Set `BOOKBREAKER_NFL_DOWNLOADS_LOG` to choose the log file for the download script.
+Set `BOOKBREAKER_NFL_DOWNLOADS_LOG` to have the download script write to a log file.
 
 The home page includes the free NFL streak checker. The build puts a real example in the page, so it is readable without
 JavaScript. The home and full checker use the same browser code. The home loads the player file when someone first uses
@@ -39,7 +39,7 @@ The page inventory is `_src/pages.py`. The generator, checker and tests use it.
 
 Still coming are the desktop app, the features in `_src/data/claims.json`, player logs in the app and a real app screen. The social card uses a worked example. Pillow draws it with the site's palette and Geist font.
 
-Facts live in `_src/data/facts.json`. Rival facts use the exact source URLs and read times from the supplied dated local notes. The named rivals are Linemate, PropsMadness and Dimers Pro. League URL patterns are code text from PLAN-FIXES.md, section 2, with the browser test date. Replace the player placeholders when using them.
+Facts live in `_src/data/facts.json`. Rival facts use the exact source URLs and read times from the supplied dated local notes. The named rivals are Linemate, PropsMadness and Dimers Pro. The league URL patterns show the routes checked in the browser and the date of the check. Replace the player placeholders when using them.
 
 The checker adds hosts from http or https fact sources to its allowed list. Hosts absent from both lists still fail. Its banned words and old-path rules are unchanged.
 
@@ -87,7 +87,7 @@ Go-live order for Claude: re-read every rival fact at its source and save the re
 
 Thresholds use the exact 2025 median rounded upward to a whole yard, multiplied by 0.75, 1 and 1.25. Each is rounded to the nearest 5 yards, with halves upward. Small medians can give the lower and middle cards the same mark. Splits and the individual later check use the middle rounded mark, while the chart line and index median column show the exact median. Every last-10 count shows its real denominator, including logs with only 8 or 9 games.
 
-The individual later check uses the final last-10 band and searches that player's 2024 and 2025 regular-season games with the existing five-game horizon and five-game step from PLAN-FIXES section 1. Only that check uses 2024. The threshold was chosen from the full 2025 season, so it describes stored results rather than testing a number fixed before that season. The separate pooled study keeps its original 2024 threshold and six-game step, and still reproduces its saved output. Of the 273 player pages, 238 have fewer than 15 later games and show “too few past spots to tell” with no score or range.
+The individual later check uses the final last-10 band and searches that player's 2024 and 2025 regular-season games. It looks up to five games ahead and takes five-game steps. Only that check uses 2024. The threshold was chosen from the full 2025 season, so it describes stored results rather than testing a number fixed before that season. The separate pooled study keeps its original 2024 threshold and six-game step, and still reproduces its saved output. Of the 273 player pages, 238 have fewer than 15 later games and show “too few past spots to tell” with no score or range.
 
 The player tests verify the eligible set, slug collisions, metadata and every page component, game logs, cards, splits, chart coordinates, all index rows and team links. They independently recount the later spots and three named players, using a second Wilson formula. Synthetic poison columns are guarded against cell access, then the allowed rows reproduce the player pages. Missing games, postseason and 2026 rows, images, advice words and five-word Jaccard limits have separate checks. Each new test also rejects a deliberately broken input patched in memory, then restores it. Will Dissly's recorded name is preserved; the advice-word check removes recorded display names before checking prose.
 
