@@ -49,6 +49,29 @@ class SiteFloorTests(unittest.TestCase):
         self.assertEqual(self.published[rel], original)
         self.assertEqual(check.floor_issues(self.published), [])
 
+    def test_only_the_plausible_options_line_in_home_js_may_use_props(self):
+        options = '      const options = { props: { page: location.pathname, button } };\n'
+        home = self.published['home.js']
+        self.assertIn(options, home)
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(check.main(), 0, output.getvalue())
+        self.assertEqual(output.getvalue().strip(), 'SITE GREEN')
+
+        page = 'privacy/index.html'
+        script = 'streak-checker/checker.js'
+        read = Path.read_text
+        for rel, changed in (
+                ('home.js', home + '// props\n'),
+                ('home.js', home + 'const copy = { props: {} };\n'),
+                ('home.js', home + options),
+                (page, self.published[page].replace('</main>', '<p>props</p></main>', 1)),
+                (script, self.published[script] + options)):
+            with self.subTest(file=rel), patch.object(
+                    Path, 'read_text', lambda p: changed if p == SITE / rel else read(p)):
+                with redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(check.main(), 1)
+                self.assertRegex(output.getvalue(), rf"(?m)^FAIL {re.escape(rel)}:\d+: banned word 'props'$")
+
     def test_robots_has_a_separate_allow_group_for_each_bot(self):
         robots = self.published['robots.txt']
         bots = ['*', 'Googlebot', 'Bingbot', 'Applebot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',

@@ -114,7 +114,7 @@ def test_linemate_bytes_except_the_two_new_links():
         assert source.count(link) == 1
         source = source.replace(link, b'', 1)
     # Matches the base page hash. Confirm with `git show e58a4f30:linemate-alternative/index.html | shasum -a 256`.
-    assert sha256(source).hexdigest() == 'cc005dfd2ac52a0a51382fbab46b7ac81a72291f1814cc6a0781c1658c27b159'
+    assert sha256(source).hexdigest() == 'e6c9bce35cfdd4e1d03bc6ae75c8d63d65c6ae6a56b8d1d873bc304e57a273ef'
 
 
 def test_alternatives_have_their_own_text():

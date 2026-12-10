@@ -1,12 +1,12 @@
 {
   "read": "2026-11-24",
   "sha256": {
-    "pricing/index.html": "e83519adc1ca4a2e5776ce4804c7da240b1f2939d07b55b1baa637fa0809b83c",
-    "support/index.html": "bd2bcc5a5577e82b0322a668b549cf0eaef46abed4914359f63bb487fb830fa3",
-    "free-nba-player-game-logs/index.html": "ed7d6a5118fc4054fcbdb66dd37b94b828d3baddceb80e31f83434ad2d78b909",
-    "nfl-team-scoring/detroit-lions/index.html": "fa5151e74b7d8148f4a1f37fd28eea8ab83c8dbe1a8fe0528032647424c258ec",
-    "nfl-player-stats/josh-allen/index.html": "a88a347d77e6264705f961e8afa4287bf0779c61450c5aed8108bdbe61cb031a",
-    "streak-checker/index.html": "d42d5f4f17bf64b14b97df392aae13b504b4bbdfb3703a527a6fcbdb35f199b1",
+    "pricing/index.html": "848599fe6e2c5e57e79748226a0e4a6240c30cec5abd87d7cce5f9c16554c855",
+    "support/index.html": "88873e4436ffed2989497965afd3439dc11331c1ff61793ec2dbc28fe5422959",
+    "free-nba-player-game-logs/index.html": "6f6a27339da843c124c43f49dada557f4996addc82f582f9ac5140c3e0d52ad9",
+    "nfl-team-scoring/detroit-lions/index.html": "4e866c753f9a3838e208d25751ec76faaba3a4392c0e21e8085dbf73a6bfe1fb",
+    "nfl-player-stats/josh-allen/index.html": "1e087c9934f28f4cdb0fb61bbcb22c58c65c2d3e93500564ff75a42833185c9a",
+    "streak-checker/index.html": "5b088ff602582cc0493cac178ea5326254a7bc9a8c54513f771184a3dfb72b56",
     "streak-checker/nfl.json": "accb0de2c9246c58e418276f62a4b4f4ea440fba8cedfac156fb6db18416e656",
     "robots.txt": "2759c87c246cd812d1fc78e992a32e84638198bcd0affb230a55a05956bb4b2c",
     "og.png": "3c67d11e6233229ff32a00b0424d1ecf5c87ab5a63050bcf5ea77aa6bcb85155",

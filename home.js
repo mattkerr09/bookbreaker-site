@@ -1,9 +1,55 @@
 (function () {
   'use strict';
 
+  document.addEventListener?.('click', event => {
+    if (typeof window.plausible !== 'function') return;
+    const link = event.target?.closest?.('a[href]');
+    if (!link) return;
+
+    try {
+      const url = new URL(link.href);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+      const { pathname } = url;
+      const isCheckout = url.hostname === 'checkout.dodopayments.com' || /\/checkout(?:\/|$)/.test(pathname);
+      const name = pathname === '/dl' || pathname.startsWith('/dl/') ? 'Download' :
+        pathname === '/buy' || pathname.startsWith('/buy/') || isCheckout ? 'Buy' : null;
+      if (!name) return;
+
+      const button = link.getAttribute('data-track') || link.textContent.replace(/\s+/g, ' ').trim() ||
+        link.getAttribute('aria-label') || '';
+      const options = { props: { page: location.pathname, button } };
+      const target = link.target || document.querySelector('base[target]')?.target || '_self';
+      if (name !== 'Buy' || target.toLowerCase() !== '_self' || !event.cancelable || event.defaultPrevented ||
+          event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+          link.hasAttribute('download')) {
+        window.plausible(name, options);
+        return;
+      }
+
+      let timer;
+      let finished = false;
+      const go = () => {
+        if (finished) return;
+        finished = true;
+        if (timer === undefined) return;
+        clearTimeout(timer);
+        location.href = url.href;
+      };
+      options.callback = go;
+      window.plausible(name, options);
+      if (!finished) {
+        event.preventDefault();
+        timer = setTimeout(go, 600);
+      }
+    } catch {
+      // The browser can still follow the link if analytics fails.
+    }
+  }, true);
+
+  const menu = document.querySelector('.home-menu');
+  if (!menu) return;
   const checker = document.getElementById('free-checker');
   const player = document.getElementById('home-player');
-  const menu = document.querySelector('.home-menu');
 
   if (window.StreakChecker) {
     window.StreakChecker.mount(checker, true);
