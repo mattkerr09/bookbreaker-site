@@ -129,9 +129,9 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
     home_fonts = ('<link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>\n'
                   if is_home else '')
     assets = (
-        f'<script src="/{checker.SLUG}/checker.js" defer></script>\n<script src="/home.js" defer></script>\n'
+        f'<script src="/{checker.SLUG}/checker.js" defer></script>\n'
         if is_home else f'<style>{EXTRA_CSS}</style>\n'
-    ) + ANALYTICS
+    ) + '<script src="/home.js" defer></script>\n' + ANALYTICS
     header = (home_header(NAME) if is_home else
               f'<header><nav><a class="brand" href="/">{MARK}BookBreaker</a><span class="links"><a href="/#what">The plan</a>'
               '<a href="/pricing/">Price</a><a href="/#questions">Questions</a></span></nav></header>')

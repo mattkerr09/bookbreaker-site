@@ -32,6 +32,8 @@ BANNED = re.compile(
     r"\bodds\b|\bpicks?\b|\bbets?\b|\bbetting\b|\bbettors?\b|\bedge\b|\+\s*EV\b|\bEV\b|\barbitrage\b|\barbs?\b|\bwagers?\b"
     r"|\bwagering\b|sportsbook|\bgambl|\bparlays?\b|\bprops?\b|\blocks?\b|\bbonus|\bpromo|\bpayouts?\b|\bjuice\b|\bvig\b"
     r"|\bspreads?\b|\bmoneyline|\bunderdog|\bfavou?rites?\b|\bhandicap|\btouts?\b|\bwin more\b|\bguarantee", re.I)
+# Plausible's own option name, not visible text
+PLAUSIBLE_OPTIONS = "\n      const options = { props: { page: location.pathname, button } };\n"
 DOMAIN = re.compile(r"bookbreaker\.bet", re.I)
 # Recorded player display names that collide with a banned word. They are names in the data, never the word itself.
 RECORDED_NAMES = re.compile(r"\bDrew Lock\b")
@@ -151,7 +153,8 @@ def main() -> int:
             continue
         text = p.read_text()
         published[rel] = text
-        visible = RECORDED_NAMES.sub("", DOMAIN.sub("", re.sub(r"<script[^>]*src=\"[^\"]*\"", "", text)))
+        visible = text.replace(PLAUSIBLE_OPTIONS, "\n\n", 1) if rel == "home.js" else text
+        visible = RECORDED_NAMES.sub("", DOMAIN.sub("", re.sub(r"<script[^>]*src=\"[^\"]*\"", "", visible)))
         for m in BANNED.finditer(visible):
             line = visible.count("\n", 0, m.start()) + 1
             fails.append(f"{rel}:{line}: banned word {m.group(0)!r}")
