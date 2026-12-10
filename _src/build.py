@@ -11,6 +11,7 @@ import json
 from functools import partial
 from pathlib import Path
 
+import alternatives
 from articles import ARTICLE_BODIES
 import checker
 import home_content
@@ -53,6 +54,7 @@ CRAWLERS = ("*", "Googlebot", "Bingbot", "Applebot", "GPTBot", "OAI-SearchBot", 
 CORE_MODIFIED = {"/": "2026-11-30", "/pricing/": CHECKED_ISO, "/privacy/": CHECKED_ISO,
                  f"/{checker.SLUG}/": PLAYER_2026_READ, f"/{team_checker.SLUG}/": NFL_READ_2026,
                  "/support/": "2026-11-30", "/about/": "2026-11-30"}
+ARTICLE_PAGES = [*SEARCH_PAGES, *alternatives.ALTERNATIVE_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]
 
 
 def e(s: str) -> str:
@@ -348,7 +350,7 @@ Totals assume the listed annual prices and renewals stay the same.</p>
 </section>
 {home_faq(NAME)}
 <section class="sec" id="search-pages"><div class="sec-head"><h2>Start from what you have</h2></div>
-{guide_links(cards=True)}</section>
+{alternatives.add_links(guide_links(cards=True), cards=True)}</section>
 <section class="sec reveal home-final" id="final">
 <h2>Count the games.</h2>
 {buttons}
@@ -436,7 +438,7 @@ def robots(origin: str) -> str:
 
 def sitemap(origin: str) -> str:
     dates = {**CORE_MODIFIED, **{f"/{p['slug']}/": p.get("modified", CHECKED_ISO)
-                                for p in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]}}
+                                for p in ARTICLE_PAGES}}
     entries = "".join(f"<url><loc>{origin}{path}</loc><lastmod>{modified}</lastmod></url>\n"
                       for path, modified in dates.items())
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -448,6 +450,7 @@ def llms(x: dict, checker_players: int) -> str:
     method = "\n".join(f"- {FACTS['method-' + key]['text']}" for key in ("bands", "spots", "horizon", "pool"))
     guides = "\n".join(f"### [{p['title']}]({ORIGIN}/{p['slug']}/)\n\n{p['answer']}\n\n{p['note']}\n"
                        for p in SEARCH_PAGES)
+    comparison_links = "\n".join(f"- [{p['title']}]({ORIGIN}/{p['slug']}/)" for p in alternatives.ALTERNATIVE_PAGES)
     weekly_files = ", ".join(url.rsplit("/", 1)[-1] for url in (*PLAYER_SOURCES, PLAYER_2026_SOURCE))
     return f"""# {NAME}
 
@@ -518,6 +521,10 @@ The [missing page]({ORIGIN}/404.html) links back to the app plan.
 ## Guides and answers
 
 {guides}
+## More comparisons
+
+{comparison_links}
+
 ## Data sources and credit
 
 - Team scores, dates and opponents come from the nflverse schedules file, `{NFL_SOURCE.rsplit('/', 1)[-1]}`. Read {NFL_READ} for the earlier seasons and {NFL_READ_2026} for the current season.
@@ -532,11 +539,17 @@ Checked: {CHECKED}
 
 
 def article(config: dict, x: dict) -> str:
+    slug = config['slug']
+    new_comparison = config in alternatives.ALTERNATIVE_PAGES
+    body = alternatives.body(config) if new_comparison else ARTICLE_BODIES[slug](x)
+    if slug == 'linemate-alternative':
+        body = alternatives.add_links(body)
+    checked = '' if new_comparison else f'Checked {CHECKED} · '
     return (f'<article><section class="hero search-hero"><h1>{e(config["title"])}</h1>'
             f'<p class="lede">{e(config["answer"])}</p>'
-            f'<p class="byline">Checked {CHECKED} · By Matthew Kerr, who makes BookBreaker</p>'
-            + cta(player_study=config['slug'] == 'does-a-player-streak-hold-up')
-            + '</section><div class="search-body">' + ARTICLE_BODIES[config['slug']](x) + '</div></article>')
+            f'<p class="byline">{checked}By Matthew Kerr, who makes BookBreaker</p>'
+            + ('' if new_comparison else cta(player_study=slug == 'does-a-player-streak-hold-up'))
+            + '</section><div class="search-body">' + body + '</div></article>')
 
 
 def main() -> None:
@@ -585,14 +598,18 @@ def main() -> None:
         "robots.txt": robots(ORIGIN),
         "sitemap.xml": sitemap(ORIGIN),
     }
-    for config in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]:
+    for config in ARTICLE_PAGES:
         url = f"{ORIGIN}/{config['slug']}/"
         schema = {"@context": "https://schema.org", "@type": "Article", "headline": config['title'],
                   "description": config['description'], "mainEntityOfPage": url,
                   "author": {"@type": "Person", "name": "Matthew Kerr"},
                   "datePublished": PUBLISHED_ISO, "dateModified": config.get('modified', CHECKED_ISO)}
         schemas = [schema]
-        if config in SEARCH_PAGES:
+        if config in alternatives.ALTERNATIVE_PAGES:
+            body = article(config, x)
+            schema['datePublished'] = alternatives.PUBLISHED_ISO
+            schemas.append(alternatives.jsonld(config))
+        elif config in SEARCH_PAGES:
             body = article(config, x)
         elif config == NFL_INDEX:
             body = index_body(reports, now)

@@ -16,6 +16,7 @@ sys.path.insert(0, str(SOURCE))
 
 import build
 import check
+from alternatives import ALTERNATIVE_PATHS
 from content import NFL_LICENSE, nfl_credit
 from pages import DATA_PATHS, PLAYER_PATHS, SEARCH_PATHS
 from page_rules import Document, clean
@@ -61,7 +62,7 @@ class OriginAndCreditTests(unittest.TestCase):
             self.assertNotIn('creativecommons.org', check.allowed_hosts())
         self.assertIn('creativecommons.org', check.allowed_hosts())
 
-    def test_current_origin_literal_occurs_only_in_build_constant(self):
+    def test_current_origin_literal_occurs_only_in_build_constant_and_dated_source(self):
         declaration = 'ORIGIN = ' + repr(build.ORIGIN)
         # Accept the repo's double-quote style, too.
         declaration = declaration.replace(repr(build.ORIGIN), json.dumps(build.ORIGIN))
@@ -69,7 +70,8 @@ class OriginAndCreditTests(unittest.TestCase):
         occurrences = [(str(path.relative_to(SOURCE)), line.strip())
                        for path in SOURCE.rglob('*') if path.suffix in ('.py', '.json', '.txt', '.csv')
                        for line in path.read_text().splitlines() if build.ORIGIN in line]
-        self.assertEqual(occurrences, [('build.py', declaration)])
+        self.assertCountEqual(occurrences, [('build.py', declaration),
+                                            ('data/facts.json', f'"source": "{build.ORIGIN}/",')])
 
     def test_one_origin_switch_updates_all_metadata_sitemap_and_llms(self):
         breadcrumb_parents = {'nfl-player-runs/index.html': '/nfl-player-stats/',
@@ -100,6 +102,8 @@ class OriginAndCreditTests(unittest.TestCase):
                             self.assertIn(relative, breadcrumb_parents)
                             self.assertEqual([item['item'] for item in schema['itemListElement']],
                                              [NEW_ORIGIN + '/', NEW_ORIGIN + breadcrumb_parents[relative], expected])
+                        elif schema['@type'] == 'FAQPage' and relative in ALTERNATIVE_PATHS:
+                            self.assertEqual(len(schema['mainEntity']), 3)
                         else:
                             self.assertEqual(relative, 'index.html')
                             self.assertIn(schema['@type'], {'Organization', 'Person', 'FAQPage'})

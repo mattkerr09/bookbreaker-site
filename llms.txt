@@ -134,6 +134,11 @@ Not from this site yet. BookBreaker is planned with no account and with your his
 
 What no account means, what a local app still sends, and how to check.
 
+## More comparisons
+
+- [PropsMadness alternative for sports stats](https://bookbreaker.bet/propsmadness-alternative/)
+- [Dimers Pro alternative for sports stats](https://bookbreaker.bet/dimers-alternative/)
+
 ## Data sources and credit
 
 - Team scores, dates and opponents come from the nflverse schedules file, `games.csv`. Read 2026-10-22 for the earlier seasons and 2026-12-08 for the current season.

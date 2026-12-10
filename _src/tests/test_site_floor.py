@@ -23,7 +23,8 @@ import check
 import og
 from content import CLAIMS, FACTS, NFL_LICENSE_LABEL
 from page_rules import Document, Node, clean
-from pages import DATA_PAGES, PLAYER_DATA_PAGES, PUBLISHED, SEARCH_PAGES
+from alternatives import ALTERNATIVE_PATHS
+from pages import DATA_PAGES, PLAYER_DATA_PAGES, SEARCH_PAGES
 
 
 def sitemap_dates(text):
@@ -38,7 +39,7 @@ def text_content(node):
 class SiteFloorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.published = {rel: (SITE / rel).read_text() for rel in PUBLISHED}
+        cls.published = {rel: (SITE / rel).read_text() for rel in check.published_paths()}
 
     def assert_rejected(self, rel, broken, issue):
         original = self.published[rel]
@@ -105,6 +106,7 @@ class SiteFloorTests(unittest.TestCase):
                 links = {n.attrs['href']: n.attrs for n in head.all('link')}
                 is_article = (rel.split('/')[0] in {p['slug'] for p in SEARCH_PAGES}
                               or rel.startswith(('nfl-team-scoring/', 'nfl-player-stats/'))
+                              or rel in ALTERNATIVE_PATHS
                               or rel == 'nfl-player-runs/index.html')
                 expected_type = 'article' if is_article else 'website'
                 self.assertEqual(meta['og:type'], expected_type)

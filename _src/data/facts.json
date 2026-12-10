@@ -168,6 +168,13 @@
     "readAt": "2026-11-22T05:42:10Z"
   },
   {
+    "id": "dimers-analysis",
+    "subject": "Dimers Pro",
+    "text": "Dimers Pro listed game analysis based on statistical models.",
+    "source": "https://www.dimers.com/subscription",
+    "readAt": "2026-11-20T22:53:00Z"
+  },
+  {
     "id": "dimers-price",
     "subject": "Dimers Pro",
     "text": "Dimers Pro listed a sale annual price of $99.99 for the first year, then $199.99 a year. It also listed 2 months at $14.99 a month, then $29.99 a month, and 6 months for $149.99.",
@@ -215,5 +222,12 @@
     "text": "2026-11-22T05:42:10Z",
     "source": "https://www.dimers.com/subscription",
     "readAt": "2026-11-22T05:42:10Z"
+  },
+  {
+    "id": "bookbreaker-site-price",
+    "subject": "BookBreaker",
+    "text": "The BookBreaker site listed a planned price of $39 once with 12 months of new games, then an optional $19 a year for new games.",
+    "source": "https://bookbreaker.bet/",
+    "readAt": "2026-12-08"
   }
 ]

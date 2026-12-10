@@ -23,12 +23,17 @@ from articles import WINDOWS_PLAYER, cost_rows, later
 from content import CLAIMS, FACTS, cta, e, fact, table
 from costs import annual_cost, planned_cost
 import build
+from alternatives import ALTERNATIVE_PATHS
 from build import ORIGIN
-from pages import (DATA_PAGES, DATA_PATHS, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PATHS, PLAYER_RUNS, PUBLISHED,
+from check import published_paths
+from pages import (DATA_PAGES, DATA_PATHS, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PATHS, PLAYER_RUNS,
                    SEARCH_PAGES, SEARCH_PATHS)
 from player_data import PLAYER_2026_READ
 from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, example, held_up, season_scores, wilson
 from page_rules import Document, article_issues, clean, jaccard, registry_issues, shingles, words
+
+
+PUBLISHED = published_paths()
 
 
 def read(path: str) -> str:
@@ -51,7 +56,7 @@ class BuildAndPageTests(unittest.TestCase):
         self.assertEqual(len(set(SEARCH_PATHS)), 10)
         core = {'index.html', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'about/index.html',
                 'streak-checker/index.html', 'nfl-team-points-checker/index.html', '404.html'}
-        data = {*SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS, 'nfl-player-runs/index.html'}
+        data = {*SEARCH_PATHS, *ALTERNATIVE_PATHS, *DATA_PATHS, *PLAYER_PATHS, 'nfl-player-runs/index.html'}
         self.assertEqual(set(PUBLISHED), core | data | {'home.js', 'streak-checker/nfl.json',
                          'streak-checker/checker.js', 'nfl-team-points-checker/nfl.json',
                          'nfl-team-points-checker/checker.js', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
@@ -64,7 +69,7 @@ class BuildAndPageTests(unittest.TestCase):
         entries = {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in sitemap}
         expected_urls = {ORIGIN + p for p in ('/', '/pricing/', '/privacy/', '/support/', '/about/', '/streak-checker/',
                                              '/nfl-team-points-checker/')} | {
-            f'{ORIGIN}/{p["slug"]}/' for p in [*SEARCH_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]}
+            f'{ORIGIN}/{p["slug"]}/' for p in build.ARTICLE_PAGES}
         self.assertEqual(set(entries), expected_urls)
         self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in [*PLAYER_DATA_PAGES, PLAYER_RUNS]}, {PLAYER_2026_READ})
         self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in DATA_PAGES}, {NFL_READ_2026})
@@ -116,7 +121,7 @@ class BuildAndPageTests(unittest.TestCase):
         self.assertEqual([clean(a.text()) for a in home.all('a', attr='data-focus-checker')], ['Try the free checker'] * 3)
         home_lists = [n for n in home.all('main')[0].all('ul') if n.attrs.get('aria-label') == 'Guides']
         self.assertEqual(len(home_lists), 1)
-        self.assertEqual(len(home_lists[0].all('a')), 13)
+        self.assertEqual(len(home_lists[0].all('a')), 13 + len(ALTERNATIVE_PATHS))
         for path in ['index.html', 'pricing/index.html', 'privacy/index.html', '404.html', *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS]:
             source = read(path)
             doc = Document(source).root
@@ -151,11 +156,12 @@ class BuildAndPageTests(unittest.TestCase):
         for entry in raw_facts:
             self.assertEqual(set(entry), {'id', 'subject', 'text', 'source', 'readAt'})
             self.assertTrue(entry['text'])
-            self.assertRegex(entry['readAt'], r'^2026-11-(20|21|22)(T[0-9:]+Z)?$')
+            self.assertRegex(entry['readAt'], r'^2026-(?:11-(?:20|21|22)(?:T[0-9:]+Z)?|12-08)$')
             expected_sources = {
                 'Linemate': 'https://apps.apple.com/us/app/id1635246793',
                 'PropsMadness': 'https://www.propsmadness.com/',
                 'Dimers Pro': 'https://www.dimers.com/subscription',
+                'BookBreaker': ORIGIN + '/',
                 'Method': 'method',
                 'NBA': 'browser-test',
                 'NFL': 'browser-test',
@@ -189,7 +195,7 @@ class BuildAndPageTests(unittest.TestCase):
             (site / '_src/data').mkdir(parents=True)
             (site / '_src/data/facts.json').write_text(json.dumps(list(FACTS.values())))
             # This tiny fixture exercises the link rule. Full site fixtures exercise the technical checks.
-            with patch.object(check, 'SITE', site), patch.object(check, 'PUBLISHED', ['index.html']), \
+            with patch.object(check, 'SITE', site), patch.object(check, 'published_paths', return_value=['index.html']), \
                     patch.object(check, 'floor_issues', return_value=[]):
                 self.assertFalse({'apps.apple.com', 'www.propsmadness.com', 'www.dimers.com'} & check.allowed_hosts())
                 for url, status in [('https://apps.apple.com/us/app/id1635246793', 1),
