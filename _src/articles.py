@@ -75,9 +75,9 @@ whether the tool fits your research than a long list of feature names.</p>
 {onward(['free-nba-player-game-logs', 'pay-once-sports-stats-app', 'linemate-alternative'])}'''
 
 
-def fact_read_time(key: str) -> str:
+def fact_read_time(key: str, label: str) -> str:
     read_at = FACTS[key]['readAt']
-    return f'Read <time datetime="{e(read_at)}">{e(long_date(read_at[:10]))}</time>'
+    return f'{e(label)} <time datetime="{e(read_at)}">{e(long_date(read_at[:10]))}</time>'
 
 
 def cost_rows() -> list[list[str]]:
@@ -89,8 +89,8 @@ def cost_rows() -> list[list[str]]:
         ('dimers', 'dimers-annual-first', 'dimers-annual-later', 'Stated annual price'),
     ):
         name_key = rival + '-name'
-        rows.append([f'<th scope="row">{fact(name_key, "span")}<br>{fact_read_time(name_key)}</th>',
-                     cell(label), f'<td>{fact(first, "span")}<br>{fact_read_time(first)}</td>',
+        rows.append([f'<th scope="row">{fact(name_key, "span")}<br>{fact_read_time(name_key, "Name read")}</th>',
+                     cell(label), f'<td>{fact(first, "span")}<br>{fact_read_time(first, "Price read")}</td>',
                      *[cell(annual_cost(FACTS[first]['text'], FACTS[later]['text'], years)) for years in (1, 2, 3)]])
     rows.append([cell('BookBreaker (planned)', True), cell('No later updates'), cell('$39, includes year one'),
                  *[cell(planned_cost(years, False)) for years in (1, 2, 3)]])
@@ -179,7 +179,8 @@ column in his 2025 game log. Mark every game with 75 yards or more, including ga
 with exactly 75 yards. Count all the rows to get the total games played. Keep both numbers beside any rate you write
 down. For a shorter count, use the dates to choose the same last ten games in the log and in the checker.</p>
 <p>To try a mark of your own, open the <a href="/streak-checker/">free streak checker</a> and choose the player and
-the number of games. It uses the latest played games in its data, so use the season log when you need the full 2025 count.</p>
+the number of games. It uses the latest played games in its data, so use the season log when you need the full 2025 count.
+Use the “Amon-Ra St. Brown in 2026 so far” section to match the checker’s 2026 games.</p>
 <h2>What an existing rating history adds</h2>
 <p>That is evidence from people who have already rated an available app. It is a real head start over an app still in
 development. A rating is also a different kind of evidence from a checked answer to a stats question. I would use the

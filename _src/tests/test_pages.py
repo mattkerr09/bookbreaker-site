@@ -11,6 +11,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from contextlib import redirect_stdout
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -390,6 +391,27 @@ class BuildAndPageTests(unittest.TestCase):
                 marked, = cell.all(attr='data-fact')
                 read_at, = cell.all('time')
                 self.assertEqual(read_at.attrs['datetime'], FACTS[marked.attrs['data-fact']]['readAt'])
+
+    def test_pay_once_table_labels_each_facts_own_read_date(self):
+        doc = Document(read('pay-once-sports-stats-app/index.html')).root
+        costs, = [node for node in doc.all('table')
+                  if clean(node.all('caption')[0].text()) == 'Costs if the stated annual prices stay fixed']
+        rows = costs.all('tbody')[0].all('tr')
+        price_keys = ('linemate-annual-low', 'linemate-annual-high', 'madness-annual', 'dimers-annual-first')
+        self.assertEqual(len(costs.all('time')), 2 * len(price_keys))
+        for row, price_key in zip(rows, price_keys):
+            name_key = price_key.split('-')[0] + '-name'
+            for cell, key, label in ((row.all('th')[0], name_key, 'Name read'),
+                                     (row.all('td')[1], price_key, 'Price read')):
+                with self.subTest(fact=key):
+                    marked, = cell.all(attr='data-fact')
+                    time, = cell.all('time')
+                    read_at = FACTS[key]['readAt']
+                    day = date.fromisoformat(read_at[:10])
+                    self.assertEqual(marked.attrs['data-fact'], key)
+                    self.assertEqual(time.attrs['datetime'], read_at)
+                    self.assertEqual(clean(time.text()), f'{day.day} {day:%B %Y}')
+                    self.assertEqual(clean(cell.text()), f'{FACTS[key]["text"]} {label} {clean(time.text())}')
 
     def test_build_is_repeatable_and_does_not_write_forbidden_files(self):
         paths = ['CNAME', '1d72346274f3ba1a3957eb72beea0f75.txt', '046f838bd0f838e0697cabb6abc8d87d.txt',

@@ -712,7 +712,6 @@ body.home #compare thead th:nth-child(2),body.home #compare td:nth-child(2){back
 body.home #compare tbody th{width:23%;vertical-align:middle}
 body.home #compare tr:last-child th{border-bottom:0}
 body.home .home-compare-label{display:none}
-body.home .home-read-dates{display:flex;flex-wrap:wrap;gap:.25rem 1rem;list-style:none;padding:0;font-size:.875rem}
 body.home :is(.home-compare-check,.home-compare-cross){display:inline-flex;align-items:center;gap:.4rem}
 
 body.home .home-price-card{max-width:31rem;margin:0 auto;border-color:var(--hover-rule)}

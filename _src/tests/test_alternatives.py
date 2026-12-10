@@ -113,8 +113,8 @@ def test_linemate_bytes_except_the_two_new_links():
         link = f'\n<li><a href="/{slug}/">{name} alternative for sports stats</a></li>'.encode()
         assert source.count(link) == 1
         source = source.replace(link, b'', 1)
-    # The expected page includes the revised ten-game instructions and one desktop claim in the article.
-    assert sha256(source).hexdigest() == 'eb36cf3db4333b8dd8af4518346bd4e001f35cf34b449f92d989e57a8202b10d'
+    # The expected page includes the instruction to match the checker's 2026 games to the player log.
+    assert sha256(source).hexdigest() == 'cb11daab4adfd78c86a3e6147f65af10dc7a95b25ea5a94c0edfa8c408b24fb6'
 
 
 def test_alternatives_have_their_own_text():
