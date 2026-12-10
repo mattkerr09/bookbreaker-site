@@ -313,7 +313,7 @@ class BuildAndPageTests(unittest.TestCase):
                          {fact(r + '-name', 'th') for r in ('linemate', 'madness', 'dimers')})
 
     def test_build_is_repeatable_and_does_not_write_forbidden_files(self):
-        paths = ['CNAME', '1d72346274f3ba1a3957eb72beea0f75.txt', '39a190ab445d73f57af4ed54a6992c18.txt',
+        paths = ['CNAME', '1d72346274f3ba1a3957eb72beea0f75.txt', '046f838bd0f838e0697cabb6abc8d87d.txt',
                  'og.png', 'icon-192.png', *PUBLISHED]
         before = {path: hashlib.sha256((SITE / path).read_bytes()).hexdigest() for path in paths}
         result = subprocess.run([sys.executable, str(SOURCE / 'build.py')], cwd=SITE, text=True, capture_output=True)
