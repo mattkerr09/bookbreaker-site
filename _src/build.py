@@ -448,9 +448,13 @@ def sitemap(origin: str) -> str:
 def llms(x: dict, checker_players: int) -> str:
     plans = "\n".join(f"- {CLAIMS[key]['text']}" for key in ("counts", "filters", "held", "local", "offline", "leagues"))
     method = "\n".join(f"- {FACTS['method-' + key]['text']}" for key in ("bands", "spots", "horizon", "pool"))
-    guides = "\n".join(f"### [{p['title']}]({ORIGIN}/{p['slug']}/)\n\n{p['answer']}\n\n{p['note']}\n"
-                       for p in SEARCH_PAGES)
-    comparison_links = "\n".join(f"- [{p['title']}]({ORIGIN}/{p['slug']}/)" for p in alternatives.ALTERNATIVE_PAGES)
+    guide_pages = []
+    for page in SEARCH_PAGES:
+        guide_pages.append(page)
+        if page['slug'] == 'linemate-alternative':
+            guide_pages.extend(alternatives.ALTERNATIVE_PAGES)
+    guides = "\n".join(f"### [{p['title']}]({ORIGIN}/{p['slug']}/)\n\n{p.get('llms_answer', p['answer'])}\n\n{p['note']}\n"
+                       for p in guide_pages)
     weekly_files = ", ".join(url.rsplit("/", 1)[-1] for url in (*PLAYER_SOURCES, PLAYER_2026_SOURCE))
     return f"""# {NAME}
 
@@ -521,10 +525,6 @@ The [missing page]({ORIGIN}/404.html) links back to the app plan.
 ## Guides and answers
 
 {guides}
-## More comparisons
-
-{comparison_links}
-
 ## Data sources and credit
 
 - Team scores, dates and opponents come from the nflverse schedules file, `{NFL_SOURCE.rsplit('/', 1)[-1]}`. Read {NFL_READ} for the earlier seasons and {NFL_READ_2026} for the current season.

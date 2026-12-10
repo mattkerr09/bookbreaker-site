@@ -57,7 +57,7 @@ def test_comparison_page(slug, rival, stats_fact, source_label, name):
 
     actual_prices = set(PRICE.findall(source))
     rival_prices = set(PRICE.findall(FACTS[f'{rival}-price']['text']))
-    planned_prices = set(PRICE.findall(FACTS['bookbreaker-site-price']['text']))
+    planned_prices = set(PRICE.findall(CLAIMS['price']['text']))
     assert actual_prices == rival_prices | planned_prices
     assert not doc.all('del') and not doc.all('s')
     outbound = [a.attrs['href'] for a in doc.all('a') if not a.attrs['href'].startswith(('/', '#'))
@@ -87,7 +87,9 @@ def test_comparison_links_and_dates():
     guides, = [node for node in home.all('main')[0].all('ul') if node.attrs.get('aria-label') == 'Guides']
     linemate = Document((SITE / 'linemate-alternative/index.html').read_text()).root
     onward, = linemate.classes('onward')
-    llms = (SITE / 'llms.txt').read_text().splitlines()
+    llms = (SITE / 'llms.txt').read_text().split('\n\n')
+    linemate_entry = next(i for i, block in enumerate(llms) if f'{ORIGIN}/linemate-alternative/' in block)
+    comparison_entry = linemate_entry + 3
     for slug, _, _, _, name in RIVALS:
         path, title = f'/{slug}/', f'{name} alternative for sports stats'
         assert published_paths().count(f'{slug}/index.html') == 1
@@ -96,7 +98,13 @@ def test_comparison_links_and_dates():
         for document, links in ((home, guides), (linemate, onward)):
             assert [clean(a.text()) for a in links.all('a') if a.attrs['href'] == path] == [title]
             assert [a.attrs['href'] for a in document.all('a')].count(path) == 1
-        assert [line for line in llms if ORIGIN + path in line] == [f'- [{title}]({ORIGIN}{path})']
+        heading = f'### [{title}]({ORIGIN}{path})'
+        assert [block for block in llms if ORIGIN + path in block] == [heading]
+        assert llms[comparison_entry] == heading
+        answer, note = llms[comparison_entry + 1:comparison_entry + 3]
+        for block in (answer, note):
+            assert block and '\n' not in block and not block.startswith('#')
+        comparison_entry += 3
 
 
 def test_linemate_bytes_except_the_two_new_links():
@@ -105,6 +113,7 @@ def test_linemate_bytes_except_the_two_new_links():
         link = f'\n<li><a href="/{slug}/">{name} alternative for sports stats</a></li>'.encode()
         assert source.count(link) == 1
         source = source.replace(link, b'', 1)
+    # Matches the base page hash. Confirm with `git show e58a4f30:linemate-alternative/index.html | shasum -a 256`.
     assert sha256(source).hexdigest() == 'cc005dfd2ac52a0a51382fbab46b7ac81a72291f1814cc6a0781c1658c27b159'
 
 

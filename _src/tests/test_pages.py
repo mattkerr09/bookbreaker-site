@@ -156,12 +156,11 @@ class BuildAndPageTests(unittest.TestCase):
         for entry in raw_facts:
             self.assertEqual(set(entry), {'id', 'subject', 'text', 'source', 'readAt'})
             self.assertTrue(entry['text'])
-            self.assertRegex(entry['readAt'], r'^2026-(?:11-(?:20|21|22)(?:T[0-9:]+Z)?|12-08)$')
+            self.assertRegex(entry['readAt'], r'^2026-11-(20|21|22)(T[0-9:]+Z)?$')
             expected_sources = {
                 'Linemate': 'https://apps.apple.com/us/app/id1635246793',
                 'PropsMadness': 'https://www.propsmadness.com/',
                 'Dimers Pro': 'https://www.dimers.com/subscription',
-                'BookBreaker': ORIGIN + '/',
                 'Method': 'method',
                 'NBA': 'browser-test',
                 'NFL': 'browser-test',

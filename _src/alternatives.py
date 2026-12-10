@@ -15,6 +15,9 @@ ALTERNATIVE_PAGES = (
         'description': 'PropsMadness phone access, rate filters and dated prices beside the planned BookBreaker desktop app.',
         'answer': 'The PropsMadness site listed a phone app and filters for minutes, opponent and lineup. '
                   'BookBreaker is in development for Mac and Windows. It will show the game counts behind each rate.',
+        'llms_answer': 'Compare the filters PropsMadness listed for minutes, opponent and lineup with the game counts '
+                       'BookBreaker plans to show on Mac and Windows.',
+        'note': 'Phone access, stats filters and prices from a dated read.',
         'source_label': 'PropsMadness website',
         'stats_fact': 'madness-filters',
         'fit': 'PropsMadness fits if you want to look up stats on your phone or narrow a rate by minutes played '
@@ -34,6 +37,9 @@ ALTERNATIVE_PAGES = (
         'description': 'Dimers Pro web and phone access and dated plan prices beside BookBreaker’s planned desktop app for past-game stats.',
         'answer': 'Dimers Pro listed access on the web, iOS and Android. BookBreaker is in development for Mac and Windows. '
                   'Its plan is to show how often a number was reached and how many past games went into the count.',
+        'llms_answer': 'Dimers Pro listed a browser and phone option. BookBreaker is being built for Mac and Windows '
+                       'to count how often past games reached a number you choose.',
+        'note': 'Web and phone access, past game counts and prices from a dated read.',
         'source_label': 'Dimers Pro subscription page',
         'stats_fact': 'dimers-analysis',
         'fit': 'Dimers Pro fits if you want to open a tool in your browser or use it on iOS or Android. '
