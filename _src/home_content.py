@@ -173,12 +173,15 @@ def comparison(name: str) -> str:
         low, high, madness, dimers = [annual_cost(first, later, years) for _, _, first, later in annual_prices()]
         return [planned_cost(years, True), f'{low} to {high}', madness, dimers]
 
-    def entry(product: str, value) -> str:
+    def entry(product: str, value, key: str | None) -> str:
         if value is True or value is False:
             symbol, word = ('check', 'Yes') if value else ('cross', 'No')
             value = f'<span class="home-compare-{symbol}">{icon(symbol, 16)}{word}</span>'
         else:
             value = e(value if value is not None else 'Unclear')
+        if key:
+            read_at = FACTS[key]['readAt']
+            value += f'<br><small>Read <time datetime="{e(read_at)}">{e(read_at[:10])}</time></small>'
         return (f'<td role="cell"><span class="home-compare-label" aria-hidden="true">{e(product)}</span>{value}</td>')
 
     headers = ['App', f'{name} plan', *[fact_text(rival + '-name') for rival in RIVALS]]
@@ -190,24 +193,26 @@ def comparison(name: str) -> str:
     # Our own column never says Unclear: each cell is the plan as the claims and method facts give it.
     own_platform = 'Mac and Windows' if 'for mac and windows' in CLAIMS['desktop']['text'].lower() else None
     no_lineup = 'Not in the plan' if listed('method-trend', 'split by home, away or opponent') else None
+    annual_keys = [None, 'linemate-annual-low', 'madness-annual', 'dimers-annual-first']
+    later_keys = [None, 'linemate-annual-low', 'madness-annual', 'dimers-annual-later']
+    filter_keys = [None, None, 'madness-filters', None]
     rows = [
-        ('First year', first),
-        ('Each later year', [f'${optional:.2f} optional', f'{linemate_low} to {linemate_high}', madness, dimers]),
-        ('Two years at these prices', later),
-        ('Three years at these prices', money(3)),
-        ('One-time price without later updates', [planned_cost(1, False), None, None, None]),
+        ('First year', first, annual_keys),
+        ('Each later year', [f'${optional:.2f} optional', f'{linemate_low} to {linemate_high}', madness, dimers], later_keys),
+        ('Two years at these prices', later, annual_keys),
+        ('Three years at these prices', money(3), annual_keys),
+        ('One-time price without later updates', [planned_cost(1, False), None, None, None], [None] * 4),
         ('Phone app', [own_platform, listed('linemate-platform', 'has a phone app'),
-                       listed('madness-platform', 'has a phone app'), listed('dimers-platform', 'ios and android')]),
-        ('Free tier listed', ['Free browser checker', None, listed('madness-free', 'listed a free tier'), None]),
+                       listed('madness-platform', 'has a phone app'), listed('dimers-platform', 'ios and android')],
+         [None, *[rival + '-platform' for rival in RIVALS]]),
+        ('Free tier listed', ['Free browser checker', None, listed('madness-free', 'listed a free tier'), None],
+         [None, None, 'madness-free', None]),
         ('Opponent filter', [listed('method-trend', 'home, away or opponent'), None,
-                             listed('madness-filters', 'minutes, opponent'), None]),
-        ('Player minutes filter', [minute_limit, None, listed('madness-filters', 'filters for minutes'), None]),
-        ('Lineup filter', [no_lineup, None, listed('madness-filters', 'who is in the lineup'), None]),
+                             listed('madness-filters', 'minutes, opponent'), None], filter_keys),
+        ('Player minutes filter', [minute_limit, None, listed('madness-filters', 'filters for minutes'), None], filter_keys),
+        ('Lineup filter', [no_lineup, None, listed('madness-filters', 'who is in the lineup'), None], filter_keys),
     ]
-    # Each yes or no is in the dated platform, free-tier, filter or method facts.
-    dates = ' '.join(f'<li>{e(rival)}: <time datetime="{e(read_at)}">{e(read_at[:10])}</time>.</li>'
-                     for rival, read_at in price_read_dates())
-    grid = table(headers, [[cell(label, True), *map(entry, headers[1:], values)] for label, values in rows],
+    grid = table(headers, [[cell(label, True), *map(entry, headers[1:], values, keys)] for label, values, keys in rows],
                  'Published prices and features')
     # Preserve table semantics for browsers that drop native roles when rows are stacked.
     for tag, role in (('table', 'table'), ('thead', 'rowgroup'), ('tbody', 'rowgroup'), ('tr', 'row')):
@@ -215,9 +220,7 @@ def comparison(name: str) -> str:
     grid = grid.replace('<th scope="col"', '<th role="columnheader" scope="col"')
     grid = grid.replace('<th scope="row"', '<th role="rowheader" scope="row"')
     return (grid +
-            f'<ul class="home-read-dates" aria-label="Rival read dates">{dates}</ul>'
-            '<p class="home-note">Dimers Pro costs use the stated price from that read. '
-            'Unclear means the saved reads did not answer the question.</p>'
+            '<p class="home-note">Unclear means the saved reads did not answer the question.</p>'
             '<p><strong>For phone use, Linemate already has an app.</strong> '
             'PropsMadness also lists filters for minutes and who is in the lineup.</p>')
 
