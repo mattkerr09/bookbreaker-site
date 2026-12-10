@@ -98,6 +98,18 @@ Begin with how you want to read your stats: on a phone or at a computer. Then co
 
 Phone use and dated Linemate reads beside a desktop plan.
 
+### [PropsMadness alternative for sports stats](https://bookbreaker.bet/propsmadness-alternative/)
+
+Compare the filters PropsMadness listed for minutes, opponent and lineup with the game counts BookBreaker plans to show on Mac and Windows.
+
+Phone access, stats filters and prices from a dated read.
+
+### [Dimers Pro alternative for sports stats](https://bookbreaker.bet/dimers-alternative/)
+
+Dimers Pro listed a browser and phone option. BookBreaker is being built for Mac and Windows to count how often past games reached a number you choose.
+
+Web and phone access, past game counts and prices from a dated read.
+
 ### [How often did a player clear a number?](https://bookbreaker.bet/how-often-did-a-player-clear-a-number/)
 
 Choose the number before you count. Mark each played game that reached it, including a game equal to the number. Count those marks as k, and all the played games in your window as n. Read the result as k of n. Keep a season count beside a recent count so the window stays clear.

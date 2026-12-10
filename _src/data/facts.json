@@ -168,6 +168,13 @@
     "readAt": "2026-11-22T05:42:10Z"
   },
   {
+    "id": "dimers-analysis",
+    "subject": "Dimers Pro",
+    "text": "Dimers Pro listed model predictions for games.",
+    "source": "https://www.dimers.com/subscription",
+    "readAt": "2026-11-20T22:53:00Z"
+  },
+  {
     "id": "dimers-price",
     "subject": "Dimers Pro",
     "text": "Dimers Pro listed a sale annual price of $99.99 for the first year, then $199.99 a year. It also listed 2 months at $14.99 a month, then $29.99 a month, and 6 months for $149.99.",

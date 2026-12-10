@@ -22,9 +22,10 @@ from PIL import Image
 
 import build
 import og
+from alternatives import ALTERNATIVE_PATHS
+from pages import PUBLISHED
 
 SITE = Path(__file__).resolve().parents[1]
-from pages import PUBLISHED
 from content import NFL_LICENSE, NO_LINK_HOSTS
 # README.md is listed because GitHub Pages copies it to /README.md as it is.
 BANNED = re.compile(
@@ -41,6 +42,10 @@ LEFTOVERS = ["guides", "sportsbooks", "calculators", "go", "promo-codes", "vs", 
              "responsible-gambling", "offers", "how-we-are-paid", "how-it-works", "download", "ask", "ai-assistants",
              "account-longevity", "releases", "data", "media", "terms", "updater.json", "calc.js", "calc.py",
              "_build", "_data", "_drafts"]
+
+
+def published_paths() -> list[str]:
+    return [*PUBLISHED, *ALTERNATIVE_PATHS]
 
 
 def allowed_hosts() -> set[str]:
@@ -138,7 +143,8 @@ def main() -> int:
     fails: list[str] = []
     hosts = allowed_hosts()
     published = {}
-    for rel in PUBLISHED:
+    paths = published_paths()
+    for rel in paths:
         p = SITE / rel
         if not p.exists():
             fails.append(f"missing {rel}")
@@ -172,10 +178,11 @@ def main() -> int:
     for name in LEFTOVERS:
         if (SITE / name).exists():
             fails.append(f"leftover from the old product: {name}")
+    expected_paths = set(paths)
     for p in SITE.rglob("*.html"):
         rel = str(p.relative_to(SITE))
         if not rel.startswith("_src") and not any(part.startswith(".") for part in p.relative_to(SITE).parts) \
-                and rel not in PUBLISHED:
+                and rel not in expected_paths:
             fails.append(f"unexpected page in the published tree: {rel}")
     for f in fails:
         print("FAIL", f)

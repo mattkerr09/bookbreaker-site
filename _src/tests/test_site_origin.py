@@ -16,6 +16,7 @@ sys.path.insert(0, str(SOURCE))
 
 import build
 import check
+from alternatives import ALTERNATIVE_PATHS
 from content import NFL_LICENSE, nfl_credit
 from pages import DATA_PATHS, PLAYER_PATHS, SEARCH_PATHS
 from page_rules import Document, clean
@@ -100,6 +101,8 @@ class OriginAndCreditTests(unittest.TestCase):
                             self.assertIn(relative, breadcrumb_parents)
                             self.assertEqual([item['item'] for item in schema['itemListElement']],
                                              [NEW_ORIGIN + '/', NEW_ORIGIN + breadcrumb_parents[relative], expected])
+                        elif schema['@type'] == 'FAQPage' and relative in ALTERNATIVE_PATHS:
+                            self.assertEqual(len(schema['mainEntity']), 3)
                         else:
                             self.assertEqual(relative, 'index.html')
                             self.assertIn(schema['@type'], {'Organization', 'Person', 'FAQPage'})
