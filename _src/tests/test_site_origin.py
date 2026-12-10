@@ -97,6 +97,9 @@ class OriginAndCreditTests(unittest.TestCase):
                             self.assertEqual(schema['mainEntityOfPage'], expected)
                         elif schema['@type'] == 'WebSite':
                             self.assertEqual(schema['url'], expected)
+                        elif schema['@type'] == 'WebPage':
+                            self.assertIn(relative, ('index.html', 'privacy/index.html'))
+                            self.assertEqual(schema['url'], expected)
                         elif schema['@type'] == 'BreadcrumbList':
                             self.assertIn(relative, breadcrumb_parents)
                             self.assertEqual([item['item'] for item in schema['itemListElement']],

@@ -1,18 +1,28 @@
 """Search answers. build.py supplies the site's shared page shell."""
 from __future__ import annotations
 
-from content import FACTS, cell, claim, cta, e, fact, faq, onward, sources, table
+from content import FACTS, cell, claim, cta, e, fact, faq, onward, source_shown, sources, table
 from costs import annual_cost, planned_cost
 from stats import held_up, season_scores, wilson
 from player_article import player_body
 from functools import lru_cache
-from nfl import TEAM_BY_CODE, count_text, interval
+from nfl import TEAM_BY_CODE, count_text, interval, yardage_count
+from nfl_2026 import long_date
 from nfl_players import player_reports
 from pages import PLAYER_INDEX, PLAYER_PAGES
 from player_data import PLAYER_READ, PLAYER_SOURCES
 
 
 RIVALS = ('linemate', 'madness', 'dimers')
+LINEMATE = {
+    'slug': 'linemate-alternative',
+    'title': 'Looking for a Linemate alternative for stats?',
+    'description': 'Compare Linemate’s dated iPhone listing with an NFL receiving yards count you can check game by game.',
+    'answer': 'Linemate has an iPhone app, as shown in its dated App Store listing. The free BookBreaker browser checker '
+              'lets you choose an NFL player and a yardage mark, then shows how many games reached it. The comparison '
+              'gives the listing details and a player count you can check for yourself.',
+    'note': 'Dated iPhone listing and a worked game count from an NFL player log.',
+}
 
 
 def app_checklist(x: dict) -> str:
@@ -39,8 +49,8 @@ check that both parts of the answer moved with the rows.</p>
 choices rather than a claim about today’s checkout. Missing information stays missing. An App Store listing is not proof
 of a Windows version, and a monthly starting price is not a full yearly plan.</p>
 {table(['App', 'Stated price', 'Platform evidence', 'Price read at UTC'], rows, 'Rival reads, with no ranking')}
-<p>The Dimers row records a sale read. Its end date was not recorded. Do not treat that row as a current offer. A free
-download can also have paid plans inside it. Read the plan that includes the stats you need, rather than treating the
+<p>The Dimers row shows the stated prices on the date in the table. A free download can also have paid plans
+inside it. Read the plan that includes the stats you need, rather than treating the
 download price as the full cost of using every feature.</p>
 <h2>Where the available apps are ahead</h2>
 {fact('madness-filters')}{fact('madness-free')}{fact('linemate-rating')}
@@ -67,7 +77,8 @@ def cost_rows() -> list[list[str]]:
         ('linemate', 'linemate-annual-low', 'linemate-annual-low', 'Lower annual listing'),
         ('linemate', 'linemate-annual-high', 'linemate-annual-high', 'Higher annual listing'),
         ('madness', 'madness-annual', 'madness-annual', 'Pro annual'),
-        ('dimers', 'dimers-annual-first', 'dimers-annual-later', 'Dated sale read, then stated renewal'),
+        ('dimers', 'dimers-annual-first', 'dimers-annual-later',
+         f"Stated price when read {FACTS['dimers-price']['readAt'].split('T')[0]}"),
     ):
         rows.append([fact(rival + '-name', 'th'), cell(label), fact(first, 'td'),
                      *[cell(annual_cost(FACTS[first]['text'], FACTS[later]['text'], years)) for years in (1, 2, 3)]])
@@ -89,8 +100,7 @@ pay to keep receiving fresh games. A plan should answer both in plain words.</p>
 {fact('cheapest-annual')}
 <h2>One, two and three years worked out</h2>
 <p>The table uses the annual amounts in the pages we read. For a steady yearly price, I multiply it by the number of years.
-For the dated Dimers sale read, I add the first-year amount to the stated renewal for each later year. The sale end date
-was not recorded. These are arithmetic examples from those reads, not current offers.</p>
+The Dimers row uses the stated annual price for each year.</p>
 {table(['App', 'Assumption', 'First annual price', '1 year total', '2 years total', '3 years total'], cost_rows(), 'Costs if the stated annual prices stay fixed')}
 <p>The two Linemate rows use the lower and higher annual listings separately. They do not imply that the plans include
 the same things. The table does not turn a monthly starting price into an annual plan. Where no yearly amount was read,
@@ -118,31 +128,50 @@ built. They cannot establish which available plan fits a particular reader’s n
 {onward(['nba-player-stats-app', 'linemate-alternative'])}'''
 
 
-def linemate(x: dict) -> str:
-    keys = ['linemate-name', 'linemate-price', 'linemate-rating', 'linemate-platform', 'cheapest-annual']
-    rows = [[cell('Phone use', True), fact('linemate-platform', 'td'), claim('desktop', 'td')],
-            [cell('Payment', True), fact('linemate-price', 'td'), claim('price', 'td')],
-            [cell('Reader evidence', True), fact('linemate-rating', 'td'), cell('In development, with no app download yet')],
-            [cell('Later-games check', True), cell('Not established by our read'), claim('held', 'td')]]
-    return f'''<h2>Keep the phone question separate</h2>
-{fact('linemate-platform')}
+def read_date(date: str) -> str:
+    day = date[:10]
+    return f'<td><time datetime="{e(day)}">{e(long_date(day))}</time></td>'
+
+
+def listing_row(label: str, key: str) -> list[str]:
+    entry = FACTS[key]
+    return [cell(label, True), fact(key, 'td'), read_date(entry['readAt']), cell(source_shown(entry['source']))]
+
+
+def player_check(slug: str, mark: int, reports: dict, checked: str) -> list[str]:
+    p = next(p for p in PLAYER_PAGES if p['slug'] == f'nfl-player-stats/{slug}')
+    scores = reports[p['player_id']]['scores']
+    return [f'<th scope="row"><a href="/{p["slug"]}/">{e(p["name"])}</a> at {mark}+ receiving yards</th>',
+            cell(yardage_count(scores, mark)), read_date(checked),
+            f'<td><a href="{PLAYER_SOURCES[1]}">2025 nflverse weekly player stats</a>. '
+            f'Data read {long_date(PLAYER_READ)}.</td>']
+
+
+def linemate(reports: dict, checked: str) -> str:
+    keys = ['linemate-platform', 'linemate-rating', 'linemate-price']
+    price = listing_row('Linemate price', 'linemate-price')
+    price[1] = f'<td>{fact("linemate-price", "span")} {claim("price", "span")}</td>'
+    rows = [listing_row('Linemate on iPhone', 'linemate-platform'),
+            listing_row('Linemate ratings in the listing', 'linemate-rating'),
+            price,
+            player_check('amon-ra-st-brown', 75, reports, checked)]
+    return f'''<h2>What we checked</h2>
+{table(['Check', 'Result', 'Date', 'Source'], rows, 'Linemate listing and BookBreaker game-count check')}
+<p>The Linemate rows are from the store listing. The player result comes from
+the 2025 NFL regular season. Use the linked log to check which games reached 75 receiving yards.</p>
+<h2>Keep the phone question separate</h2>
 <p>If you want to read a player’s numbers on a phone today, start with that need. Moving to a planned desktop app changes
 where you work. A computer can suit a longer session with tables open beside one another. It does not solve the same task
 as a phone you already have in your hand.</p>
-<p>I make BookBreaker, and it is in development. The differences below are plans on this side of the table. A dated read
-on the other side is evidence of what was recorded then. Neither should be mistaken for a fresh test of every feature
-available today. There is no ranking or winner here.</p>
-{table(['Question', 'Linemate, as read', 'BookBreaker plan'], rows, 'A phone app read beside a planned desktop approach')}
-<h2>What the price read says</h2>
-{fact('cheapest-annual')}
-<p>A monthly listing and an annual listing answer different billing questions. Check the plan name and period together.
-A lower annual amount is not proof that it includes everything in a higher listing. Our notes record the price
-range without a full feature map for each in-app purchase. I would check that map before comparing a specific plan.</p>
-<p>The worked-cost page keeps the lower and higher annual amounts as separate rows. It also separates the planned app
-licence from later data updates. That makes the time period visible. It does not assume that either product’s data or
-features are the same. A comparison is easier to use when its gaps are left in view.</p>
+{claim('desktop')}
+<h2>Check a count yourself</h2>
+<p>Open <a href="/nfl-player-stats/amon-ra-st-brown/">Amon-Ra St. Brown’s player page</a> and read the receiving yards
+column in his 2025 game log. Mark every game with 75 yards or more, including games
+with exactly 75 yards. Count all the rows to get the total games played. Keep both numbers beside any rate you write
+down. If you count just the last ten games, use the dates to choose the same ten rows in both views.</p>
+<p>To try a mark of your own, open the <a href="/streak-checker/">free streak checker</a> and choose the player and
+the number of games. It uses the latest played games in its data, so use the season log when you need the full 2025 count.</p>
 <h2>What an existing rating history adds</h2>
-{fact('linemate-rating')}
 <p>That is evidence from people who have already rated an available app. It is a real head start over an app still in
 development. A rating is also a different kind of evidence from a checked answer to a stats question. I would use the
 rating to decide what to inspect, then check the workflow that matters to me.</p>
@@ -159,8 +188,7 @@ Then I would compare the game dates included by each view. That gives any disagr
 An attractive percentage with no trace back to its rows is harder to check.</p>
 {faq([
     ('Can I switch to BookBreaker now?', '<p>Not yet. BookBreaker is in development. There is no download and no launch date. Use an available source or app for the work you need to do today.</p>'),
-    ('Is Linemate’s annual listing the cheapest read?', fact('cheapest-annual')),
-    ('Did our read check every Linemate feature?', '<p>No. A price and rating read is narrower than a full workflow test. Where the table says a feature was not established, it means our notes do not answer that question. It is not a claim that the feature is absent.</p>'),
+    ('What did we check for Linemate?', '<p>The store listing showed phone availability, ratings and prices on the date in the table.</p>'),
     ('Where can I check the counting method first?', '<p>Start with the free game-log walkthrough and count one window by hand. Then read the later-games study if you want to see how past spots are chosen without using future results.</p>'),
 ])}
 {sources(keys)}
@@ -472,7 +500,7 @@ no account, nothing restores it for you.</p>
 <h2>What the saved rival reads record</h2>
 <p>These reads were taken for prices and platforms. They do not say whether each app asks for an account, so that column
 is left as a gap. A blank means the notes are silent, not that an account is or is not required.</p>
-{table(['App', 'Platform evidence', 'Read at UTC', 'Account rule as read'], rows, 'Rival reads, with no ranking')}
+{table(['App', 'Platform evidence', 'Price read at UTC', 'Account rule as read'], rows, 'Rival reads, with no ranking')}
 <h2>The planned approach</h2>
 {claim('keep')}{claim('price')}
 <p>A one-time licence fits a no-account design, because a key can be checked without a profile behind it. When the
@@ -492,7 +520,6 @@ ARTICLE_BODIES = {
     'nba-player-stats-app': app_checklist,
     'free-nba-player-game-logs': free_logs,
     'pay-once-sports-stats-app': pay_once,
-    'linemate-alternative': linemate,
     'how-often-did-a-player-clear-a-number': counting,
     'is-a-10-game-trend-reliable': reliability,
     'did-the-trend-hold-up': later,

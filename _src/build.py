@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from functools import partial
 from pathlib import Path
 
 import alternatives
-from articles import ARTICLE_BODIES
+from articles import ARTICLE_BODIES, LINEMATE, linemate
 import checker
 import home_content
 import nfl_runs
@@ -20,9 +21,10 @@ import og
 import team_checker
 from content import CLAIMS, FACTS, NFL_LICENSE_LABEL, cell, claim, cta, guide_links, nfl_credit, source_shown, table
 from pages import (DATA_PAGES, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PAGES, PLAYER_RUNS, PUBLISHED_ISO,
-                   SEARCH_PAGES, SITE_CHECKED, SITE_CHECKED_ISO)
-from nfl import index_body, team_body, team_report
-from nfl_players import player_body, player_index_body, player_reports, team_players
+                   SEARCH_PAGES as BASE_SEARCH_PAGES, SITE_CHECKED, SITE_CHECKED_ISO)
+from nfl import POSITION_HUBS, index_body, player_counts, position_body, team_body, team_report
+from nfl_2026 import long_date
+from nfl_players import player_body, player_index_body, player_link, player_reports, team_players
 from player_data import PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES
 from player_study import study
 from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, current_season_scores, example, season_scores
@@ -35,6 +37,23 @@ BASE_NAME = "BookBreaker"
 NAME = BASE_NAME
 ORIGIN = "https://bookbreaker.bet"
 CHECKED, CHECKED_ISO = SITE_CHECKED, SITE_CHECKED_ISO
+SEARCH_UPDATED = "2026-12-10"
+DIMERS_UPDATED = FACTS['dimers-price']['readAt'][:10]
+HUB_PAGES = {
+    pos: dict(hub, position=pos, title=f'NFL {hub["label"].removesuffix("s").lower()} stats',
+              description=f'See how often NFL {hub["label"].lower()} reached {hub["marks"][1]} {hub["stat"]} '
+                          'in the 2025 regular season, with games played and links to each player log.',
+              modified=SEARCH_UPDATED, published=SEARCH_UPDATED)
+    for pos, hub in POSITION_HUBS.items()
+}
+SEARCH_PAGE_UPDATES = {
+    LINEMATE['slug']: dict(LINEMATE, modified=SEARCH_UPDATED, checked=long_date(FACTS['linemate-platform']['readAt'][:10])),
+    'nba-player-stats-app': {'modified': DIMERS_UPDATED},
+    'pay-once-sports-stats-app': {'modified': DIMERS_UPDATED},
+    'sports-stats-app-no-account': {'modified': DIMERS_UPDATED},
+}
+SEARCH_PAGES = [dict(p, **SEARCH_PAGE_UPDATES.get(p['slug'], {})) for p in BASE_SEARCH_PAGES]
+ADDED_PATHS = [f'{p["slug"]}/index.html' for p in HUB_PAGES.values()]
 # Leave the launch date unset until testing shows the product is ready. A date we might miss is a claim.
 LAUNCH = None
 EMAIL = "matthew@kerrandcompanyholdings.com"
@@ -51,14 +70,46 @@ ANALYTICS = ("<!-- Privacy-friendly analytics by Plausible -->\n"
 CRAWLERS = ("*", "Googlebot", "Bingbot", "Applebot", "GPTBot", "OAI-SearchBot", "ChatGPT-User",
             "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot")
 # Dates are for changes to each page's own content.
-CORE_MODIFIED = {"/": "2026-11-30", "/pricing/": CHECKED_ISO, "/privacy/": CHECKED_ISO,
+CORE_MODIFIED = {"/": max(SEARCH_UPDATED, DIMERS_UPDATED), "/pricing/": CHECKED_ISO, "/privacy/": "2026-12-10",
                  f"/{checker.SLUG}/": PLAYER_2026_READ, f"/{team_checker.SLUG}/": NFL_READ_2026,
                  "/support/": "2026-11-30", "/about/": "2026-11-30"}
-ARTICLE_PAGES = [*SEARCH_PAGES, *alternatives.ALTERNATIVE_PAGES, *DATA_PAGES, *PLAYER_DATA_PAGES, PLAYER_RUNS]
 
 
 def e(s: str) -> str:
     return html.escape(str(s), quote=True)
+
+
+def position_links() -> str:
+    return ('<ul class="guide-links" aria-label="NFL player stats by position">'
+            + ''.join(f'<li><a href="/{hub["slug"]}/">{hub["label"]}</a></li>' for hub in HUB_PAGES.values())
+            + '</ul>')
+
+
+def player_search_config(p: dict) -> dict:
+    title = f'{p["name"]} stats with the game count behind every trend'
+    return dict(p, title=title, heading=p['title'], modified=SEARCH_UPDATED,
+                description=f'{title}. See games played and counts at common {p["stat"].replace("_", " ")} marks.')
+
+
+PLAYER_SEARCH_PAGES = [dict(PLAYER_INDEX, modified=SEARCH_UPDATED), *map(player_search_config, PLAYER_PAGES)]
+ARTICLE_PAGES = [*SEARCH_PAGES, *alternatives.ALTERNATIVE_PAGES, *DATA_PAGES, *PLAYER_SEARCH_PAGES,
+                 *HUB_PAGES.values(), PLAYER_RUNS]
+
+
+def player_search_body(p: dict, report: dict) -> str:
+    hub = HUB_PAGES[p['position']]
+    peers = sorted((other for other in PLAYER_PAGES if other['position'] == p['position']
+                    and other['player_id'] != p['player_id']),
+                   key=lambda other: (abs(other['median'] - p['median']), abs(other['games'] - p['games']),
+                                      other['slug']))[:5]
+    links = (f'<li><a href="/{hub["slug"]}/">{e(hub["title"])}</a></li>'
+             + ''.join(f'<li>{player_link(other)} · {other["position"]}</li>' for other in peers))
+    body = player_body(dict(p, title=p['heading']), report)
+    # Extend the game-log template at its lede and replace its original teammate links.
+    body = re.sub(r'<li><a href="/nfl-player-stats/[^/"]+/">[^<]+</a> · (?:QB|RB|WR|TE)</li>', '', body)
+    return (body.replace('<p class="byline">', player_counts(p, report) + '<p class="byline">', 1)
+            .replace('<li><a href="/does-a-player-streak-hold-up/">', links
+                     + '<li><a href="/does-a-player-streak-hold-up/">', 1))
 
 
 MARK = ('<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bbTile" x1="0" y1="0" x2="1"'
@@ -258,6 +309,7 @@ def home_jsonld(origin: str, name: str) -> list[dict]:
     return [{"@context": "https://schema.org", **item} for item in [
         company,
         {"@type": "WebSite", "name": name, "url": origin + "/"},
+        {"@type": "WebPage", "url": origin + "/", "dateModified": CORE_MODIFIED["/"]},
         {"@type": "Person", "name": "Matthew Kerr", "worksFor": company},
         {"@type": "FAQPage", "mainEntity": questions},
     ]]
@@ -344,13 +396,15 @@ and how much doubt remains.</p>
 <p>The browser checker is free today.</p>
 </article>
 <h3 class="home-cost-title">What it would cost over time</h3>
-<p class="home-note">Rival prices were read on <time datetime="{e(CHECKED_ISO)}">{e(CHECKED)}</time>.
+<p class="home-note">{home_content.cost_read_note()}
 Totals assume the listed annual prices and renewals stay the same.</p>
 <div class="home-grid home-costs">{home_content.cost_bars(NAME)}</div>
 </section>
 {home_faq(NAME)}
 <section class="sec" id="search-pages"><div class="sec-head"><h2>Start from what you have</h2></div>
-{alternatives.add_links(guide_links(cards=True), cards=True)}</section>
+{alternatives.add_links(guide_links(cards=True), cards=True)}
+<h3>NFL player stats by position</h3>
+{position_links()}</section>
 <section class="sec reveal home-final" id="final">
 <h2>Count the games.</h2>
 {buttons}
@@ -363,15 +417,17 @@ def privacy() -> str:
 <h1>Privacy</h1>
 <p class="lede">This site counts visits without cookies, and the app, when it comes out, won't need an account.</p>
 <h2>This website</h2>
-<p>bookbreaker.bet uses Plausible Analytics to count page visits. Plausible sets no cookies and stores no personal data: it
-counts pages, where visitors came from and which country, and nothing that identifies you. The site has no forms and asks
-for nothing.</p>
+<p>bookbreaker.bet uses Plausible Analytics to count page visits, where visitors came from and their country.
+It also counts clicks on the tagged Free checker links on the home page, including the link to the full checker.
+For each click, it records the page the click was on and the link’s label. It will count clicks on Download and Buy
+buttons when the site adds them. Plausible sets no cookies and records nothing that identifies you.
+The site has no forms and asks for nothing.</p>
 <h2>The app</h2>
 <p>BookBreaker is in development.</p>
 {claim("privacy")}
 <h2>Contact</h2>
 <p>Questions go to Matthew Kerr at <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>
-<p class="trend-src">Checked {CHECKED}.</p>
+<p class="trend-src">Updated {long_date(CORE_MODIFIED["/privacy/"])}.</p>
 </article>"""
 
 
@@ -455,6 +511,8 @@ def llms(x: dict, checker_players: int) -> str:
             guide_pages.extend(alternatives.ALTERNATIVE_PAGES)
     guides = "\n".join(f"### [{p['title']}]({ORIGIN}/{p['slug']}/)\n\n{p.get('llms_answer', p['answer'])}\n\n{p['note']}\n"
                        for p in guide_pages)
+    hubs = "\n".join(f"- [{hub['title']}]({ORIGIN}/{hub['slug']}/) counts games at {hub['marks'][1]} or more "
+                     f"{hub['stat']} in the 2025 regular season." for hub in HUB_PAGES.values())
     weekly_files = ", ".join(url.rsplit("/", 1)[-1] for url in (*PLAYER_SOURCES, PLAYER_2026_SOURCE))
     return f"""# {NAME}
 
@@ -512,11 +570,15 @@ The individual player pages use their own logs for the later check. Their mark c
 - [Support]({ORIGIN}/support/) gives the email address and what to include when asking for help.
 - [About]({ORIGIN}/about/) names the maker and credits the NFL data.
 
-{len(SEARCH_PAGES)} guide pages answer the questions below with examples, methods or dated comparisons.
+{len(guide_pages)} guide pages answer the questions below with examples, methods or dated comparisons.
 
 {len(DATA_PAGES)} team scoring pages. The [NFL team scoring]({ORIGIN}/{NFL_INDEX['slug']}/) index compares 2025 and 2026 counts at the same 24-point mark. Its {len(DATA_PAGES) - 1} team pages give 2025 and 2026 game logs. The 2025 results include threshold cards, splits and a later-games check.
 
 {len(PLAYER_DATA_PAGES)} player stats pages. The [NFL player stats]({ORIGIN}/{PLAYER_INDEX['slug']}/) index lists players by position and links to {len(PLAYER_DATA_PAGES) - 1} game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
+
+Each position page links to player logs and shows the game count at one shared yardage mark.
+
+{hubs}
 
 [NFL player runs]({ORIGIN}/{PLAYER_RUNS['slug']}/) shows the current and longest runs at each player's own yardage mark.
 
@@ -538,13 +600,12 @@ Checked: {CHECKED}
 """
 
 
-def article(config: dict, x: dict) -> str:
+def article(config: dict, body: str) -> str:
     slug = config['slug']
     new_comparison = config in alternatives.ALTERNATIVE_PAGES
-    body = alternatives.body(config) if new_comparison else ARTICLE_BODIES[slug](x)
-    if slug == 'linemate-alternative':
+    if slug == LINEMATE['slug']:
         body = alternatives.add_links(body)
-    checked = '' if new_comparison else f'Checked {CHECKED} · '
+    checked = '' if new_comparison else f'Checked {config.get("checked", CHECKED)} · '
     return (f'<article><section class="hero search-hero"><h1>{e(config["title"])}</h1>'
             f'<p class="lede">{e(config["answer"])}</p>'
             f'<p class="byline">{checked}By Matthew Kerr, who makes BookBreaker</p>'
@@ -588,7 +649,9 @@ def main() -> None:
         f"{team_checker.SLUG}/nfl.json": json.dumps(team_data, separators=(",", ":")),
         f"{team_checker.SLUG}/checker.js": team_checker.SCRIPT,
         "privacy/index.html": render("/privacy/", "Privacy: BookBreaker",
-                                     "What bookbreaker.bet counts and the planned app privacy details.", privacy()),
+                                     "What bookbreaker.bet counts and the planned app privacy details.", privacy(),
+                                     jsonld=[{"@context": "https://schema.org", "@type": "WebPage",
+                                              "url": f"{ORIGIN}/privacy/", "dateModified": CORE_MODIFIED["/privacy/"]}]),
         "support/index.html": render("/support/", f"Support: {NAME}", f"How to get help with {NAME}.", support(NAME)),
         "about/index.html": render("/about/", f"About {NAME}", f"Who makes {NAME} and where the NFL data comes from.",
                                    about(NAME)),
@@ -599,22 +662,29 @@ def main() -> None:
         "sitemap.xml": sitemap(ORIGIN),
     }
     for config in ARTICLE_PAGES:
-        url = f"{ORIGIN}/{config['slug']}/"
+        slug = config['slug']
+        url = f"{ORIGIN}/{slug}/"
         schema = {"@context": "https://schema.org", "@type": "Article", "headline": config['title'],
                   "description": config['description'], "mainEntityOfPage": url,
                   "author": {"@type": "Person", "name": "Matthew Kerr"},
-                  "datePublished": PUBLISHED_ISO, "dateModified": config.get('modified', CHECKED_ISO)}
+                  "datePublished": config.get('published', PUBLISHED_ISO),
+                  "dateModified": config.get('modified', CHECKED_ISO)}
         schemas = [schema]
         if config in alternatives.ALTERNATIVE_PAGES:
-            body = article(config, x)
+            body = article(config, alternatives.body(config))
             schema['datePublished'] = alternatives.PUBLISHED_ISO
             schemas.append(alternatives.jsonld(config))
+        elif slug == LINEMATE['slug']:
+            body = article(config, linemate(players, SEARCH_UPDATED))
         elif config in SEARCH_PAGES:
-            body = article(config, x)
+            body = article(config, ARTICLE_BODIES[slug](x))
+        elif config in HUB_PAGES.values():
+            body = position_body(config, players)
         elif config == NFL_INDEX:
             body = index_body(reports, now)
-        elif config == PLAYER_INDEX:
-            body = player_index_body(players)
+        elif slug == PLAYER_INDEX['slug']:
+            body = player_index_body(players).replace('<nav class="position-nav"', position_links()
+                                                      + '<nav class="position-nav"', 1)
         elif config == PLAYER_RUNS:
             body = nfl_runs.body(nfl_runs.report(), PLAYER_2026_READ)
             del schema["datePublished"]
@@ -623,8 +693,8 @@ def main() -> None:
                 {"@type": "ListItem", "position": 2, "name": "NFL player stats", "item": f"{ORIGIN}/{PLAYER_INDEX['slug']}/"},
                 {"@type": "ListItem", "position": 3, "name": "NFL player runs", "item": url},
             ]})
-        elif config in PLAYER_DATA_PAGES:
-            body = player_body(config, players[config['player_id']])
+        elif 'player_id' in config:
+            body = player_search_body(config, players[config['player_id']])
         else:
             code = config['abbreviation']
             body = team_body(config, reports[code], now.get(code, []), team_players(code))

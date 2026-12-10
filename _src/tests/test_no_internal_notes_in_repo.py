@@ -11,6 +11,7 @@ INTERNAL_NOTES = re.compile(
     r'/Users/matthewkerr|~/ops|launch/ORG|RULES [0-9]+|MATTHEW-SAID|codex/jobs|'
     r'cx-20[0-9]{6}|CEO-OPEN|X-Actor|\bCEO\b|Article Studio|Conversion Desk|'
     r"Growth Guard|Merge Desk|Quality Desk|ops/bin/|'launch'|PLAN-FIXES|WIN-PLAN|DODO-PRODUCT-FORM"
+    r'|similarity-gate|job item [0-9]'
 )
 
 

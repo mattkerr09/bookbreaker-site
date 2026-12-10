@@ -113,8 +113,8 @@ def test_linemate_bytes_except_the_two_new_links():
         link = f'\n<li><a href="/{slug}/">{name} alternative for sports stats</a></li>'.encode()
         assert source.count(link) == 1
         source = source.replace(link, b'', 1)
-    # Matches the base page hash. Confirm with `git show e58a4f30:linemate-alternative/index.html | shasum -a 256`.
-    assert sha256(source).hexdigest() == 'e6c9bce35cfdd4e1d03bc6ae75c8d63d65c6ae6a56b8d1d873bc304e57a273ef'
+    # The search job and click-event change intentionally changed the page on 2026-12-10. The hash includes the home.js script line and omits the two onward links.
+    assert sha256(source).hexdigest() == '7465c2c268020905c32c1eb88687301e0718e61f075991d3269d6987fe87ddb7'
 
 
 def test_alternatives_have_their_own_text():

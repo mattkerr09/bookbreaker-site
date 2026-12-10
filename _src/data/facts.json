@@ -177,23 +177,23 @@
   {
     "id": "dimers-price",
     "subject": "Dimers Pro",
-    "text": "Dimers Pro listed a sale annual price of $99.99 for the first year, then $199.99 a year. It also listed 2 months at $14.99 a month, then $29.99 a month, and 6 months for $149.99.",
+    "text": "Dimers Pro listed $29.99 a month, $149.99 for 6 months and $199.99 for the first year of an annual plan.",
     "source": "https://www.dimers.com/subscription",
-    "readAt": "2026-11-22T05:42:10Z"
+    "readAt": "2026-12-10T15:25:43Z"
   },
   {
     "id": "dimers-annual-first",
     "subject": "Dimers Pro",
-    "text": "$99.99",
+    "text": "$199.99",
     "source": "https://www.dimers.com/subscription",
-    "readAt": "2026-11-22T05:42:10Z"
+    "readAt": "2026-12-10T15:25:43Z"
   },
   {
     "id": "dimers-annual-later",
     "subject": "Dimers Pro",
     "text": "$199.99",
     "source": "https://www.dimers.com/subscription",
-    "readAt": "2026-11-22T05:42:10Z"
+    "readAt": "2026-12-10T15:25:43Z"
   },
   {
     "id": "dimers-platform",
@@ -219,8 +219,8 @@
   {
     "id": "dimers-read",
     "subject": "Dimers Pro",
-    "text": "2026-11-22T05:42:10Z",
+    "text": "2026-12-10T15:25:43Z",
     "source": "https://www.dimers.com/subscription",
-    "readAt": "2026-11-22T05:42:10Z"
+    "readAt": "2026-12-10T15:25:43Z"
   }
 ]

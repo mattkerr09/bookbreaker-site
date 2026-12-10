@@ -44,7 +44,7 @@ ALTERNATIVE_PAGES = (
         'stats_fact': 'dimers-analysis',
         'fit': 'Dimers Pro fits if you want to open a tool in your browser or use it on iOS or Android. '
                'BookBreaker is being built for people who want to work through past game counts on a Mac or Windows computer.',
-        'price_note': 'The price row records an earlier sale. Check the subscription page for today’s prices.',
+        'price_note': 'The price row shows the stated prices on the read date. Check the subscription page for today’s prices.',
         'questions': (
             ('Where can I use Dimers Pro?', FACTS['dimers-platform']['text']),
             ('Which plan periods did Dimers Pro list?', 'The subscription page listed monthly, six-month and annual plans.'),

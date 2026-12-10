@@ -22,13 +22,14 @@ sys.path.insert(0, str(SOURCE))
 
 import player_data
 from content import cta
-from nfl_players import (POSITION_FIELDS, player_answer, player_body, player_reports)
-from build import ORIGIN
-from pages import PLAYER_INDEX, PLAYER_PAGES, PLAYER_PATHS, PUBLISHED, TEAM_PAGES
+from nfl_players import POSITION_FIELDS, player_answer, player_body, player_reports
+from build import ADDED_PATHS, ORIGIN, PLAYER_SEARCH_PAGES, SEARCH_UPDATED, player_search_body, player_search_config
+from check import published_paths
+from pages import PLAYER_INDEX, PLAYER_PAGES, PLAYER_PATHS, TEAM_PAGES
 from player_data import (MAIN_STAT, PLAYER_2026_DATA, PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_PAGE_FIELDS,
                          PLAYER_READ, PLAYER_SOURCES, player_catalog, read_2026_rows, read_player_rows, thresholds,
                          with_2026)
-from page_rules import Document, article_issues, clean, jaccard, shingles
+from page_rules import Document, article_issues, clean, jaccard, shingles, words
 from stats import NFL_SOURCE
 
 FORBIDDEN = ('headshot_url', 'fantasy_points', 'fantasy_points_ppr', 'passing_epa', 'rushing_epa', 'receiving_epa',
@@ -120,11 +121,14 @@ class NFLPlayerTests(unittest.TestCase):
         for p in PLAYER_PAGES:
             path = p['slug'] + '/index.html'
             r, source, node = self.reports[p['player_id']], read(path), main(path)
-            # SVG labels repeat the game log and still count toward the full main length.
-            self.assertEqual(article_issues(source, dict(p, answer=player_answer(p, r)), exclude_svg_from_body=True),
+            # Keep the original word limit for the game log template.
+            self.assertLessEqual(len(words(Document(player_body(p, r)).root.text())), 1400, path)
+            # The full page also includes the yardage summary and position peer links.
+            config = dict(player_search_config(p), answer=player_answer(p, r))
+            self.assertEqual(article_issues(source, config, exclude_svg_from_body=True, max_main_words=1500),
                              [], path)
             self.assertIn(cta(True), source)
-            self.assertEqual(len(node.all('table')), 6 if r['now'] else 5, path)
+            self.assertEqual(len(node.classes('player-body')[0].all('table')), 6 if r['now'] else 5, path)
             self.assertEqual(len(node.classes('now-card')), 1)
             self.assertEqual(len(node.classes('trend-card')), 3)
             self.assertEqual(len(node.classes('held-card')), 1)
@@ -138,15 +142,13 @@ class NFLPlayerTests(unittest.TestCase):
             links = {n.attrs['href'] for n in node.classes('onward')[0].all('a')}
             self.assertTrue({'/nfl-player-stats/', '/does-a-player-streak-hold-up/'} <= links)
             self.assertTrue({f'/{t["slug"]}/' for t in TEAM_PAGES if t['abbreviation'] in p['teams']} <= links)
-            peers = [other for other in PLAYER_PAGES if other != p and other['position'] == p['position']
-                     and set(other['teams']) & set(p['teams'])][:2]
-            self.assertTrue({f'/{other["slug"]}/' for other in peers} <= links)
             self.assertTrue(node.classes('player-observation'))
 
     def test_every_log_trend_split_and_chart(self):
         for p in PLAYER_PAGES:
             r, node = self.reports[p['player_id']], main(p['slug'] + '/index.html')
-            rows = node.all('table')[0].all('tbody')[0].all('tr')
+            tables = node.classes('player-body')[0].all('table')
+            rows = tables[0].all('tbody')[0].all('tr')
             self.assertEqual(len(rows), p['games'])
             fields = POSITION_FIELDS[p['position']]
             from nfl import TEAM_BY_CODE
@@ -163,7 +165,7 @@ class NFLPlayerTests(unittest.TestCase):
                       [g['yards'] for g in r['games'] if g['site'] == 'away'],
                       [g['yards'] for g in r['games'] if g['division']],
                       [g['yards'] for g in r['games'] if not g['division']])
-            for row, label, values in zip(node.all('table')[4].all('tbody')[0].all('tr'),
+            for row, label, values in zip(tables[4].all('tbody')[0].all('tr'),
                                           ('Home', 'Away', 'Division', 'Other opponents'), groups):
                 result = reference_count(values, lines[1]) if values else ['No played games', '0', 'No range']
                 self.assertEqual(cells(row), [label, result[0], result[2]])
@@ -265,7 +267,7 @@ class NFLPlayerTests(unittest.TestCase):
             self.assertTrue(all(set(r) == set(allowed) for r in safe))
             poisoned_reports = player_reports(safe)
             for p in PLAYER_PAGES:
-                body = player_body(p, poisoned_reports[p['player_id']])
+                body = player_search_body(player_search_config(p), poisoned_reports[p['player_id']])
                 self.assertNotIn(POISON, body)
                 self.assertIn(body, read(p['slug'] + '/index.html'))
         with self.assertRaises(ValueError):
@@ -284,7 +286,8 @@ class NFLPlayerTests(unittest.TestCase):
         self.assertEqual({g['week'] for g in log}, {int(r['week']) for r in raw})
         self.assertEqual(len(log), len(raw))
         self.assertEqual([g['yards'] for g in log], [int(float(r[p['stat']] or 0)) for r in sorted(raw, key=lambda r: int(r['week']))])
-        self.assertEqual(len(main(p['slug'] + '/index.html').all('table')[0].all('tbody')[0].all('tr')), len(raw))
+        body = main(p['slug'] + '/index.html').classes('player-body')[0]
+        self.assertEqual(len(body.all('table')[0].all('tbody')[0].all('tr')), len(raw))
         eight = next(p for p in PLAYER_PAGES if p['games'] == 8)
         self.assertEqual(self.reports[eight['player_id']]['last']['n'], 8)
 
@@ -379,7 +382,7 @@ class NFLPlayerTests(unittest.TestCase):
     def test_index_team_lists_and_sitemap(self):
         source = read('nfl-player-stats/index.html')
         node = main('nfl-player-stats/index.html')
-        issues = article_issues(source, dict(PLAYER_INDEX, answer=clean(node.all('p')[0].text())))
+        issues = article_issues(source, dict(PLAYER_SEARCH_PAGES[0], answer=clean(node.all('p')[0].text())))
         # A four-position directory table is longer than an individual article.
         self.assertEqual(issues, ['main length', 'body length'])
         tables = node.all('table')
@@ -401,15 +404,16 @@ class NFLPlayerTests(unittest.TestCase):
             self.assertEqual(len(section), 1)
             self.assertEqual({n.attrs['href'] for n in section[0].all('a')},
                              {f'/{p["slug"]}/' for p in PLAYER_PAGES if team['abbreviation'] in p['teams']})
-        self.assertEqual(set(PLAYER_PATHS), {p for p in PUBLISHED if p.startswith('nfl-player-stats/')})
+        player_paths = {p for p in published_paths() if p.startswith('nfl-player-stats/')}
+        self.assertEqual(set(PLAYER_PATHS), player_paths - set(ADDED_PATHS))
         ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
         entries = {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in ET.fromstring(read('sitemap.xml'))}
         for path in PLAYER_PATHS:
-            self.assertEqual(entries[ORIGIN + '/' + path.removesuffix('index.html')], PLAYER_2026_READ)
+            self.assertEqual(entries[ORIGIN + '/' + path.removesuffix('index.html')], SEARCH_UPDATED)
         self.assertEqual(read('llms.txt').count(f'[NFL player stats]({ORIGIN}/nfl-player-stats/)'), 1)
 
     def test_jaccard_limits(self):
-        sets = {p: shingles(read(p)) for p in PUBLISHED if p.endswith('.html')}
+        sets = {p: shingles(read(p)) for p in published_paths() if p.endswith('.html')}
         players = PLAYER_PATHS[1:]
         for a, b in itertools.combinations(players, 2):
             self.assertLess(jaccard(sets[a], sets[b]), .5, f'{a} / {b}')

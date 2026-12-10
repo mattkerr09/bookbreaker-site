@@ -177,8 +177,8 @@ class HomeTests(unittest.TestCase):
                              [[f'${optional:.2f}'], [rates[0][2], rates[1][2]], [rates[2][2]], [rates[3][2]]])
             self.assertEqual([re.findall(r'\$[\d.]+', node.text()) for node in rows[4]], [[planned_cost(1, False)], [], [], []])
             self.assertEqual([re.findall(r'\$[\d.]+', node.text()) for row in rows[5:] for node in row], [[]] * (4 * (len(rows) - 5)))
-            self.assertEqual([n.attrs['datetime'] for n in comparison.all('time')],
-                             [fact(f'{key}-read') for key in ('linemate', 'madness', 'dimers')])
+            price_reads = [FACTS[f'{rival}-price']['readAt'] for rival in ('linemate', 'madness', 'dimers')]
+            self.assertEqual([n.attrs['datetime'] for n in comparison.all('time')], price_reads)
             self.assertFalse(comparison.all('a'))
 
             claims = [(n.attrs['data-claim'], clean(n.classes('claim-text')[0].text()))
@@ -186,7 +186,11 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(claims, [(key, CLAIMS[key]['text']) for key in ('price', 'keep')])
             blocks = doc.classes('home-button-block')
             self.assertEqual([clean(b.classes('claim-text')[0].text()) for b in blocks], [CLAIMS['price']['text']] * 2)
-            self.assertEqual(price.all('time')[0].attrs['datetime'], build.CHECKED_ISO)
+            self.assertEqual([n.attrs['datetime'] for n in price.all('time')], price_reads)
+            note, = price.classes('home-note')
+            for read in ('Linemate on 22 November 2026', 'PropsMadness on 22 November 2026',
+                         'Dimers Pro on 10 December 2026'):
+                self.assertIn(read, clean(note.text()))
             for year, group in enumerate(price.classes('home-cost-year'), 1):
                 self.assertEqual(group.attrs['data-years'], str(year))
                 costs = [planned_cost(year, False), planned_cost(year, True), *rival_totals[year - 1]]

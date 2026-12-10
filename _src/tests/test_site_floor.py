@@ -23,8 +23,9 @@ import check
 import og
 from content import CLAIMS, FACTS, NFL_LICENSE_LABEL
 from page_rules import Document, Node, clean
-from alternatives import ALTERNATIVE_PATHS
-from pages import DATA_PAGES, PLAYER_DATA_PAGES, SEARCH_PAGES
+from alternatives import ALTERNATIVE_PAGES, ALTERNATIVE_PATHS
+from build import SEARCH_PAGES
+from pages import DATA_PAGES, PLAYER_DATA_PAGES
 
 
 def sitemap_dates(text):
@@ -184,6 +185,7 @@ class SiteFloorTests(unittest.TestCase):
         self.assertEqual(schemas, [
             {**context, **company},
             {**context, '@type': 'WebSite', 'name': 'BookBreaker', 'url': build.ORIGIN + '/'},
+            {**context, '@type': 'WebPage', 'url': build.ORIGIN + '/', 'dateModified': '2026-12-10'},
             {**context, '@type': 'Person', 'name': 'Matthew Kerr', 'worksFor': company},
             {**context, '@type': 'FAQPage', 'mainEntity': [
                 {'@type': 'Question', 'name': title, 'acceptedAnswer': {'@type': 'Answer', 'text': answer}}
@@ -207,14 +209,15 @@ class SiteFloorTests(unittest.TestCase):
         self.assertGreaterEqual(len(text.encode('utf-8')), 8000)
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         self.assertEqual(len(set(lines)), len(lines))
-        for p in SEARCH_PAGES:
-            self.assertIn(f'[{p["title"]}]({build.ORIGIN}/{p["slug"]}/)\n\n{p["answer"]}', text)
+        for p in [*SEARCH_PAGES, *ALTERNATIVE_PAGES]:
+            answer = p.get('llms_answer', p['answer'])
+            self.assertIn(f'[{p["title"]}]({build.ORIGIN}/{p["slug"]}/)\n\n{answer}', text)
         for key in ('price', 'keep', 'local', 'counts'):
             self.assertIn(CLAIMS[key]['text'], text)
         for key in ('bands', 'spots', 'horizon', 'pool'):
             self.assertIn(FACTS[f'method-{key}']['text'], text)
         players = json.loads(self.published['streak-checker/nfl.json'])['players']
-        for snippet in (f'{len(players)} NFL quarterbacks', f'{len(SEARCH_PAGES)} guide pages',
+        for snippet in (f'{len(players)} NFL quarterbacks', f'{len(SEARCH_PAGES) + len(ALTERNATIVE_PAGES)} guide pages',
                         f'{len(DATA_PAGES)} team scoring pages', f'{len(PLAYER_DATA_PAGES)} player stats pages',
                         'Mac and Windows', 'no download or launch date', 'Wilson calculation', 'nflverse',
                         NFL_LICENSE_LABEL, f'Contact: {build.EMAIL}', f'Checked: {build.CHECKED}'):

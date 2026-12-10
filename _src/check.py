@@ -47,7 +47,7 @@ LEFTOVERS = ["guides", "sportsbooks", "calculators", "go", "promo-codes", "vs", 
 
 
 def published_paths() -> list[str]:
-    return [*PUBLISHED, *ALTERNATIVE_PATHS]
+    return [*PUBLISHED, *ALTERNATIVE_PATHS, *build.ADDED_PATHS]
 
 
 def allowed_hosts() -> set[str]:

@@ -62,11 +62,18 @@ The individual player pages use their own logs for the later check. Their mark c
 - [Support](https://bookbreaker.bet/support/) gives the email address and what to include when asking for help.
 - [About](https://bookbreaker.bet/about/) names the maker and credits the NFL data.
 
-10 guide pages answer the questions below with examples, methods or dated comparisons.
+12 guide pages answer the questions below with examples, methods or dated comparisons.
 
 33 team scoring pages. The [NFL team scoring](https://bookbreaker.bet/nfl-team-scoring/) index compares 2025 and 2026 counts at the same 24-point mark. Its 32 team pages give 2025 and 2026 game logs. The 2025 results include threshold cards, splits and a later-games check.
 
 274 player stats pages. The [NFL player stats](https://bookbreaker.bet/nfl-player-stats/) index lists players by position and links to 273 game logs. Each player page gives passing, rushing or receiving yards, recent and season counts, a range, splits, and a later check. The current season is shown separately where there are recorded games.
+
+Each position page links to player logs and shows the game count at one shared yardage mark.
+
+- [NFL quarterback stats](https://bookbreaker.bet/nfl-player-stats/qb/) counts games at 250 or more passing yards in the 2025 regular season.
+- [NFL running back stats](https://bookbreaker.bet/nfl-player-stats/rb/) counts games at 60 or more rushing yards in the 2025 regular season.
+- [NFL wide receiver stats](https://bookbreaker.bet/nfl-player-stats/wr/) counts games at 50 or more receiving yards in the 2025 regular season.
+- [NFL tight end stats](https://bookbreaker.bet/nfl-player-stats/te/) counts games at 40 or more receiving yards in the 2025 regular season.
 
 [NFL player runs](https://bookbreaker.bet/nfl-player-runs/) shows the current and longest runs at each player's own yardage mark.
 
@@ -94,9 +101,9 @@ Licence costs and optional data updates over three years.
 
 ### [Looking for a Linemate alternative for stats?](https://bookbreaker.bet/linemate-alternative/)
 
-Begin with how you want to read your stats: on a phone or at a computer. Then compare the payment plan and the evidence beside each trend. A different app is useful when it fits that job. A desktop plan still in development cannot replace something you need to use on your phone today.
+Linemate has an iPhone app, as shown in its dated App Store listing. The free BookBreaker browser checker lets you choose an NFL player and a yardage mark, then shows how many games reached it. The comparison gives the listing details and a player count you can check for yourself.
 
-Phone use and dated Linemate reads beside a desktop plan.
+Dated iPhone listing and a worked game count from an NFL player log.
 
 ### [PropsMadness alternative for sports stats](https://bookbreaker.bet/propsmadness-alternative/)
 

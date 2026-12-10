@@ -1,15 +1,68 @@
-"""Team scoring pages. All arithmetic uses the shared statistics functions."""
+"""NFL team scoring and player position pages."""
 from __future__ import annotations
 
 import math
 from statistics import median
 
-from content import cell, cta, e, faq, sources, table
+from content import cell, cta, e, faq, nfl_credit, sources, table
 from nfl_2026 import long_date
-from pages import NFL_INDEX, SITE_CHECKED, TEAM_CHECKER_SLUG, TEAM_PAGES
+from pages import NFL_INDEX, PLAYER_INDEX, PLAYER_PAGES, SITE_CHECKED, TEAM_CHECKER_SLUG, TEAM_PAGES
+from player_data import PLAYER_READ, PLAYER_SOURCES
 from stats import BANDS, NFL_READ, NFL_READ_2026, band, held_up, rate
 
 TEAM_BY_CODE = {team['abbreviation']: team for team in TEAM_PAGES}
+
+POSITION_HUBS = {
+    'QB': dict(label='Quarterbacks', slug='nfl-player-stats/qb', stat='passing yards', marks=(200, 250, 300)),
+    'RB': dict(label='Running backs', slug='nfl-player-stats/rb', stat='rushing yards', marks=(40, 60, 80)),
+    'WR': dict(label='Wide receivers', slug='nfl-player-stats/wr', stat='receiving yards', marks=(25, 50, 75)),
+    'TE': dict(label='Tight ends', slug='nfl-player-stats/te', stat='receiving yards', marks=(20, 40, 60)),
+}
+
+
+def yardage_count(values: list[int], mark: int) -> str:
+    return f'{sum(value >= mark for value in values)} of {len(values)} games'
+
+
+def player_counts(p: dict, report: dict) -> str:
+    hub = POSITION_HUBS[p['position']]
+    low, middle, high = hub['marks']
+    scores = report['scores']
+    current = [g['yards'] for g in report['now']]
+    windows = [('2025', scores)]
+    if current:
+        windows.append(('2026 so far', current))
+    rows = [[cell(f'{mark}+ {hub["stat"]}', True), *[cell(yardage_count(values, mark)) for _, values in windows]]
+            for mark in (low, middle, high)]
+    played = (f'{len(scores)} games played in the 2025 regular season and '
+              f'{len(current)} in the 2026 regular season through {long_date(report["through"])}')
+    return (f'<section class="ex player-counts" aria-labelledby="player-counts-title">'
+            '<h2 id="player-counts-title">Games at common yardage marks</h2>'
+            f'<p>The log shows {played}.</p>'
+            f'<p>{e(p["name"])} reached {middle} {hub["stat"]} in {yardage_count(scores, middle)} in 2025.</p>'
+            + table(['Yardage mark', *[season for season, _ in windows]], rows, 'Games at or above each mark')
+            + '</section>')
+
+
+def position_body(hub: dict, reports: dict) -> str:
+    mark = hub['marks'][1]
+    rows = []
+    for p in PLAYER_PAGES:
+        if p['position'] == hub['position']:
+            scores = reports[p['player_id']]['scores']
+            rows.append([f'<th scope="row"><a href="/{p["slug"]}/">{e(p["name"])}</a></th>',
+                         cell(len(scores)), cell(yardage_count(scores, mark))])
+    return (f'<article><section class="hero search-hero"><h1>{e(hub["title"])}</h1>'
+            f'<p class="lede">See how often each player reached {mark} {hub["stat"]} in his recorded games '
+            'from the 2025 NFL regular season. Each log includes counts at three marks and the games behind them.</p>'
+            '</section><div class="search-body">'
+            + table(['Player', 'Games played', f'Games at {mark}+ {hub["stat"]}'], rows,
+                    f'{hub["label"]} in the 2025 regular season')
+            + '<p>A game at the mark counts. Missed games add no row.</p>'
+            f'<p><a href="/{PLAYER_INDEX["slug"]}/#method">All NFL player stats and the counting rules</a></p>'
+            f'<p><a href="/streak-checker/">Try a different mark in the free streak checker</a>.</p>'
+            f'<ul><li><a href="{PLAYER_SOURCES[1]}">2025 weekly player stats</a>. Data read {long_date(PLAYER_READ)}.</li>'
+            + nfl_credit() + '</ul></div></article>')
 
 
 def team_link(code: str) -> str:

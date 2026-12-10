@@ -21,12 +21,15 @@ BookBreaker will show statistics and trends. The site for the old product is in 
 
 ## Search pages
 
-The page inventory is `_src/pages.py`. The generator, checker and tests use it.
+The base page inventory is `_src/pages.py`. The position pages are in `_src/build.py`.
+The PropsMadness and Dimers Pro guides are in `_src/alternatives.py`.
 
 - `/nba-player-stats-app/`: counts, ranges, filters and dated rival reads.
 - `/free-nba-player-game-logs/`: the league log route and a manual count.
 - `/pay-once-sports-stats-app/`: annual costs beside the planned licence and optional updates.
-- `/linemate-alternative/`: phone use, price and rating evidence beside the desktop plan.
+- `/linemate-alternative/`: dated iPhone listing and ratings beside a game count for Amon-Ra St. Brown.
+- `/propsmadness-alternative/`: phone access, stats filters and prices from a dated read.
+- `/dimers-alternative/`: web and phone access, past game counts and prices from a dated read.
 - `/how-often-did-a-player-clear-a-number/`: Detroit team points, last 10 and the season.
 - `/is-a-10-game-trend-reliable/`: computed Wilson ranges and their limits.
 - `/did-the-trend-hold-up/`: a later-games study on the 2025 NFL regular season.
@@ -41,7 +44,8 @@ Still coming are the desktop app, the features in `_src/data/claims.json`, playe
 
 Facts live in `_src/data/facts.json`. Rival facts use the exact source URLs and read times from the supplied dated local notes. The named rivals are Linemate, PropsMadness and Dimers Pro. The league URL patterns show the routes checked in the browser and the date of the check. Replace the player placeholders when using them.
 
-The checker adds hosts from http or https fact sources to its allowed list. Hosts absent from both lists still fail. Its banned words and old-path rules are unchanged.
+The checker adds hosts from http or https fact sources to its allowed list. Hosts absent from both lists still fail.
+Rival sources that are shown as text stay out of that list.
 
 NFL pages also carry the nflverse credit and a CC BY 4.0 link. The checker reads that licence link's host in the same way as fact-source hosts.
 
@@ -83,7 +87,13 @@ Go-live order for Claude: re-read every rival fact at its source and save the re
 
 `_src/pages.py` derives one index and 273 eligible player paths from the local files: 37 QB, 60 RB, 116 WR and 60 TE. Eligibility uses at least 8 recorded 2025 regular-season games and an exact median of at least 10 yards in the position's main stat. No missed game becomes a row or a zero. Slugs use the lowercase display name with punctuation replaced by hyphens; duplicate names gain position, then team. The latest recorded 2025 row supplies the position. Pages name every team in a traded player's 2025 log and appear on each of those team pages.
 
-`_src/nfl_players.py` joins recorded player rows to schedule games by team and game ID, checks week and opponent, and refuses an unmatched or duplicate game. Each player has a position-specific game log, three threshold cards, four splits, a drawn SVG with the exact median line, a measured observation, three personal FAQs and source links. The index has one table per position and the shared method. The home and footer Guides lists link to it. Each team page lists all its eligible players. Player pages link to up to two eligible teammates at their position.
+`_src/nfl_players.py` joins recorded player rows to schedule games by team and game ID, checks week and opponent, and refuses an unmatched or duplicate game. Each player has a position-specific game log, three threshold cards, four splits, a drawn SVG with the exact median line, a measured observation, three personal FAQs and source links. The index has one table per position and the shared method. Each team page lists all its eligible players.
+
+Near the top of each player page, a table counts games at three shared marks for the position. A game at the mark
+counts. The table shows 2025 and any recorded 2026 games in separate columns. The four position pages list every player
+at their position's middle mark using the full 2025 regular season. Home and the main player index link to all four.
+Each player page links to its position page and its five closest peers by 2025 median yards. Ties use the difference in
+games played, then the page slug.
 
 Thresholds use the exact 2025 median rounded upward to a whole yard, multiplied by 0.75, 1 and 1.25. Each is rounded to the nearest 5 yards, with halves upward. Small medians can give the lower and middle cards the same mark. Splits and the individual later check use the middle rounded mark, while the chart line and index median column show the exact median. Every last-10 count shows its real denominator, including logs with only 8 or 9 games.
 

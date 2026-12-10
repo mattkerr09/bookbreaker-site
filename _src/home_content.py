@@ -6,8 +6,11 @@ from decimal import Decimal
 import checker
 from content import CLAIMS, FACTS, cell, claim, e, table
 from costs import annual_cost, planned_cost
+from nfl_2026 import long_date
 from player_data import PLAYER_READ
 from stats import BANDS, HORIZON, NFL_READ, NFL_SOURCE
+
+RIVALS = ('linemate', 'madness', 'dimers')
 
 ICONS = {
     'check': 'M5 12l4 4L19 6',
@@ -142,13 +145,23 @@ def fact_text(key: str) -> str:
     return FACTS[key]['text']
 
 
+def price_read_dates() -> list[tuple[str, str]]:
+    return [(fact_text(f'{rival}-name'), FACTS[f'{rival}-price']['readAt']) for rival in RIVALS]
+
+
+def cost_read_note() -> str:
+    reads = [f'{e(name)} on <time datetime="{e(read_at)}">{e(long_date(read_at[:10]))}</time>'
+             for name, read_at in price_read_dates()]
+    return f'We read prices for {", ".join(reads[:-1])}, and {reads[-1]}.'
+
+
 def annual_prices() -> tuple[tuple[str, str, str, str], ...]:
     return (
         (fact_text('linemate-name'), 'Lower annual price', fact_text('linemate-annual-low'), fact_text('linemate-annual-low')),
         (fact_text('linemate-name'), 'Higher annual price', fact_text('linemate-annual-high'), fact_text('linemate-annual-high')),
         (fact_text('madness-name'), 'Pro annual price', fact_text('madness-annual'), fact_text('madness-annual')),
-        (fact_text('dimers-name'), 'First-year sale price when read', fact_text('dimers-annual-first'),
-         fact_text('dimers-annual-later')),
+        (fact_text('dimers-name'), f"Stated price when read {FACTS['dimers-price']['readAt'].split('T')[0]}",
+         fact_text('dimers-annual-first'), fact_text('dimers-annual-later')),
     )
 
 
@@ -168,8 +181,7 @@ def comparison(name: str) -> str:
             value = e(value if value is not None else 'Unclear')
         return (f'<td role="cell"><span class="home-compare-label" aria-hidden="true">{e(product)}</span>{value}</td>')
 
-    reads = ('linemate', 'madness', 'dimers')
-    headers = ['App', f'{name} plan', *[fact_text(r + '-name') for r in reads]]
+    headers = ['App', f'{name} plan', *[fact_text(rival + '-name') for rival in RIVALS]]
     first = money(1)
     later = money(2)
     linemate_low, linemate_high, madness, dimers = [renewal for _, _, _, renewal in annual_prices()]
@@ -193,8 +205,8 @@ def comparison(name: str) -> str:
         ('Lineup filter', [no_lineup, None, listed('madness-filters', 'who is in the lineup'), None]),
     ]
     # Each yes or no is in the dated platform, free-tier, filter or method facts.
-    dates = ' '.join(f'<li>{e(fact_text(r + "-name"))}: <time datetime="{e(fact_text(r + "-read"))}">'
-                     f'{e(fact_text(r + "-read").split("T")[0])}</time>.</li>' for r in reads)
+    dates = ' '.join(f'<li>{e(rival)}: <time datetime="{e(read_at)}">{e(read_at[:10])}</time>.</li>'
+                     for rival, read_at in price_read_dates())
     grid = table(headers, [[cell(label, True), *map(entry, headers[1:], values)] for label, values in rows],
                  'Published prices and features')
     # Preserve table semantics for browsers that drop native roles when rows are stacked.
@@ -204,7 +216,7 @@ def comparison(name: str) -> str:
     grid = grid.replace('<th scope="row"', '<th role="rowheader" scope="row"')
     return (grid +
             f'<ul class="home-read-dates" aria-label="Rival read dates">{dates}</ul>'
-            '<p class="home-note">Dimers Pro’s first year uses the sale price from that read. '
+            '<p class="home-note">Dimers Pro costs use the stated price from that read. '
             'Unclear means the saved reads did not answer the question.</p>'
             '<p><strong>For phone use, Linemate already has an app.</strong> '
             'PropsMadness also lists filters for minutes and who is in the lineup.</p>')

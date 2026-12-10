@@ -78,7 +78,8 @@ def jaccard(a: set, b: set) -> float:
     return len(a & b) / len(a | b) if a or b else 1.0
 
 
-def article_issues(source: str, config: dict, *, exclude_svg_from_body: bool = False) -> list[str]:
+def article_issues(source: str, config: dict, *, exclude_svg_from_body: bool = False,
+                   max_main_words: int = 1400) -> list[str]:
     doc = Document(source).root
     errors = []
     want = lambda condition, label: errors.append(label) if not condition else None
@@ -109,14 +110,14 @@ def article_issues(source: str, config: dict, *, exclude_svg_from_body: bool = F
     if len(mains) != 1:
         return errors + ['main']
     main = mains[0]
-    want(len(doc.all('h1')) == 1 and clean(doc.all('h1')[0].text()) == config['title'], 'h1')
+    want(len(doc.all('h1')) == 1 and clean(doc.all('h1')[0].text()) == config.get('heading', config['title']), 'h1')
     paragraphs = main.all('p')
     want(bool(paragraphs) and 40 <= len(words(paragraphs[0].text())) <= 70, 'answer length')
     want(bool(paragraphs) and clean(paragraphs[0].text()) == config['answer'], 'answer text')
     want(f"Checked {config.get('checked', SITE_CHECKED)} · By Matthew Kerr, who makes BookBreaker" in clean(main.text()),
          'byline')
     count = len(words(main.text()))
-    want(600 <= count <= 1400, 'main length')
+    want(600 <= count <= max_main_words, 'main length')
     bodies = main.classes('search-body')
     body_count = len(words(bodies[0].text())) if len(bodies) == 1 else 0
     if body_count and exclude_svg_from_body:

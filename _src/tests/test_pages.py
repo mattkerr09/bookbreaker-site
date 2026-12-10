@@ -24,16 +24,17 @@ from content import CLAIMS, FACTS, cta, e, fact, table
 from costs import annual_cost, planned_cost
 import build
 from alternatives import ALTERNATIVE_PATHS
-from build import ORIGIN
+from build import ADDED_PATHS, ORIGIN, PLAYER_SEARCH_PAGES, SEARCH_PAGES, SEARCH_UPDATED
 from check import published_paths
-from pages import (DATA_PAGES, DATA_PATHS, NFL_INDEX, PLAYER_DATA_PAGES, PLAYER_INDEX, PLAYER_PATHS, PLAYER_RUNS,
-                   SEARCH_PAGES, SEARCH_PATHS)
+from pages import DATA_PAGES, DATA_PATHS, NFL_INDEX, PLAYER_INDEX, PLAYER_PATHS, PLAYER_RUNS, SEARCH_PATHS
 from player_data import PLAYER_2026_READ
 from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, example, held_up, season_scores, wilson
 from page_rules import Document, article_issues, clean, jaccard, registry_issues, shingles, words
 
 
 PUBLISHED = published_paths()
+STALE_DIMERS_SALE = '$99.99'
+DIMERS_PRICE_READ = '2026-12-10T15:25:43Z'
 
 
 def read(path: str) -> str:
@@ -51,12 +52,30 @@ class BuildAndPageTests(unittest.TestCase):
         self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
         self.assertIn('SITE GREEN', check.stdout)
 
+    def test_built_pages_do_not_show_the_stale_dimers_sale_price(self):
+        for path in PUBLISHED:
+            if path.endswith('.html'):
+                self.assertNotIn(STALE_DIMERS_SALE, read(path), path)
+
+    def test_privacy_page_explains_current_and_future_click_counts(self):
+        main, = Document(read('privacy/index.html')).root.all('main')
+        self.assertIn('Plausible Analytics to count page visits, where visitors came from and their country. '
+                      'It also counts clicks on the tagged Free checker links on the home page, including the link '
+                      'to the full checker. For each click, it records the page the click was on and the link’s label. '
+                      'It will count clicks on Download and Buy buttons when the site adds them. '
+                      'Plausible sets no cookies and records nothing that identifies you.', clean(main.text()))
+
+    def test_dimers_price_read_has_a_marked_utc_cell(self):
+        doc = Document(read('nba-player-stats-app/index.html')).root
+        date_cell, = [node for node in doc.all('td') if node.attrs.get('data-fact') == 'dimers-read']
+        self.assertEqual(clean(date_cell.text()), DIMERS_PRICE_READ)
+
     def test_inventory_sitemap_llms_and_no_extra_pages(self):
         self.assertEqual(len(SEARCH_PAGES), 10)
         self.assertEqual(len(set(SEARCH_PATHS)), 10)
         core = {'index.html', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'about/index.html',
                 'streak-checker/index.html', 'nfl-team-points-checker/index.html', '404.html'}
-        data = {*SEARCH_PATHS, *ALTERNATIVE_PATHS, *DATA_PATHS, *PLAYER_PATHS, 'nfl-player-runs/index.html'}
+        data = {*SEARCH_PATHS, *ALTERNATIVE_PATHS, *DATA_PATHS, *PLAYER_PATHS, *ADDED_PATHS, 'nfl-player-runs/index.html'}
         self.assertEqual(set(PUBLISHED), core | data | {'home.js', 'streak-checker/nfl.json',
                          'streak-checker/checker.js', 'nfl-team-points-checker/nfl.json',
                          'nfl-team-points-checker/checker.js', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
@@ -71,19 +90,42 @@ class BuildAndPageTests(unittest.TestCase):
                                              '/nfl-team-points-checker/')} | {
             f'{ORIGIN}/{p["slug"]}/' for p in build.ARTICLE_PAGES}
         self.assertEqual(set(entries), expected_urls)
-        self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in [*PLAYER_DATA_PAGES, PLAYER_RUNS]}, {PLAYER_2026_READ})
+        self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in PLAYER_SEARCH_PAGES}, {SEARCH_UPDATED})
+        self.assertEqual(entries[f'{ORIGIN}/{PLAYER_RUNS["slug"]}/'], PLAYER_2026_READ)
         self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in DATA_PAGES}, {NFL_READ_2026})
         self.assertEqual(entries[f'{ORIGIN}/streak-checker/'], PLAYER_2026_READ)
-        self.assertEqual(entries[f'{ORIGIN}/'], '2026-11-30')
+        self.assertEqual(entries[f'{ORIGIN}/'], SEARCH_UPDATED)
         self.assertEqual(entries[f'{ORIGIN}/support/'], '2026-11-30')
         self.assertEqual(entries[f'{ORIGIN}/about/'], '2026-11-30')
-        unchanged = {f'{ORIGIN}/{p["slug"]}/' for p in SEARCH_PAGES} | {f'{ORIGIN}/pricing/', f'{ORIGIN}/privacy/'}
+        for path in ('/', '/privacy/', '/pay-once-sports-stats-app/', '/nba-player-stats-app/',
+                     '/dimers-alternative/', '/linemate-alternative/', '/sports-stats-app-no-account/'):
+            self.assertEqual(entries[ORIGIN + path], '2026-12-10', path)
+            fields = [json.loads(node.text()) for node in Document(read(path[1:] + 'index.html')).root.all('script')
+                      if node.attrs.get('type') == 'application/ld+json']
+            self.assertEqual([field['dateModified'] for field in fields if 'dateModified' in field],
+                             ['2026-12-10'], path)
+        unchanged = {f'{ORIGIN}/{p["slug"]}/' for p in SEARCH_PAGES if 'modified' not in p}
+        unchanged.add(f'{ORIGIN}/pricing/')
         self.assertEqual({entries[url] for url in unchanged}, {build.CHECKED_ISO})
         llms = read('llms.txt').split('## Guides and answers\n')[1]
         for page in SEARCH_PAGES:
             self.assertIn(f'{ORIGIN}/{page["slug"]}/', llms)
             self.assertIn(page['note'], llms)
         self.assertFalse((SITE / 'guides').exists())
+
+    def test_llms_urls_have_built_files(self):
+        urls = re.findall(r'\]\(([^)\s]+)\)|((?:https?://|//)[^\s<>()\]]+)', read('llms.txt'))
+        self.assertTrue(urls)
+        for link, bare_url in urls:
+            url = link or bare_url
+            with self.subTest(url=url):
+                parts = urlsplit(url)
+                self.assertEqual(f'{parts.scheme}://{parts.netloc}', ORIGIN)
+                path = parts.path.lstrip('/')
+                if not path or parts.path.endswith('/'):
+                    path += 'index.html'
+                self.assertIn(path, PUBLISHED)
+                self.assertTrue((SITE / path).is_file())
 
     def test_team_checker_is_listed_once_with_its_data_read_date(self):
         path = 'nfl-team-points-checker/index.html'
@@ -156,7 +198,10 @@ class BuildAndPageTests(unittest.TestCase):
         for entry in raw_facts:
             self.assertEqual(set(entry), {'id', 'subject', 'text', 'source', 'readAt'})
             self.assertTrue(entry['text'])
-            self.assertRegex(entry['readAt'], r'^2026-11-(20|21|22)(T[0-9:]+Z)?$')
+            if entry['id'] in {'dimers-price', 'dimers-annual-first', 'dimers-annual-later', 'dimers-read'}:
+                self.assertEqual(entry['readAt'], DIMERS_PRICE_READ)
+            else:
+                self.assertRegex(entry['readAt'], r'^2026-11-(20|21|22)(T[0-9:]+Z)?$')
             expected_sources = {
                 'Linemate': 'https://apps.apple.com/us/app/id1635246793',
                 'PropsMadness': 'https://www.propsmadness.com/',
@@ -173,14 +218,14 @@ class BuildAndPageTests(unittest.TestCase):
             self.assertRegex(entry['text'], r'\bwill\b')
 
     def test_every_marked_fact_and_claim_matches_its_registry(self):
-        for path in ['index.html', 'pricing/index.html', 'privacy/index.html', '404.html', *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS]:
+        for path in [p for p in PUBLISHED if p.endswith('.html')]:
             self.assertEqual(registry_issues(read(path), FACTS, CLAIMS), [], path)
 
     def test_links_are_exact_fact_sources_or_existing_allowed_hosts(self):
         from check import ALLOWED_HOSTS, NFL_LICENSE
         approved_sources = {entry['source'] for entry in FACTS.values() if entry['source'].startswith('https://')}
         hosts = ALLOWED_HOSTS | {urlsplit(NFL_LICENSE).hostname}
-        for path in ['index.html', 'pricing/index.html', 'privacy/index.html', '404.html', *SEARCH_PATHS, *DATA_PATHS, *PLAYER_PATHS]:
+        for path in [p for p in PUBLISHED if p.endswith('.html')]:
             for node in Document(read(path)).root.all('a'):
                 href = node.attrs.get('href', '')
                 if href.startswith('https://'):
@@ -248,6 +293,7 @@ class BuildAndPageTests(unittest.TestCase):
         doc = Document(source).root
         tables = doc.all('main')[0].all('table')
         self.assertEqual(len(tables), 3)
+        self.assertEqual(clean(tables[2].all('thead')[0].all('th')[2].text()), 'Price read at UTC')
         rival_rows = tables[2].all('tbody')[0].all('tr')
         self.assertEqual(len(rival_rows), 3)
         for row in rival_rows:
@@ -300,7 +346,9 @@ class BuildAndPageTests(unittest.TestCase):
 
     def test_worked_costs_use_decimal_prices_and_keep_missing_plans_missing(self):
         self.assertEqual(annual_cost('$59.99', '$59.99', 3), '$179.97')
-        self.assertEqual(annual_cost('$99.99', '$199.99', 3), '$499.97')
+        self.assertEqual(annual_cost(STALE_DIMERS_SALE, '$199.99', 3), '$499.97')
+        self.assertEqual(annual_cost(FACTS['dimers-annual-first']['text'], FACTS['dimers-annual-later']['text'], 3),
+                         '$599.97')
         self.assertEqual(annual_cost('$250.00', '$250.00', 2), '$500.00')
         self.assertEqual([planned_cost(y, True) for y in (1, 2, 3)], ['$39.00', '$58.00', '$77.00'])
         self.assertEqual(planned_cost(3, False), '$39.00')
