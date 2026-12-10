@@ -177,8 +177,21 @@ class HomeTests(unittest.TestCase):
                              [[f'${optional:.2f}'], [rates[0][2], rates[1][2]], [rates[2][2]], [rates[3][2]]])
             self.assertEqual([re.findall(r'\$[\d.]+', node.text()) for node in rows[4]], [[planned_cost(1, False)], [], [], []])
             self.assertEqual([re.findall(r'\$[\d.]+', node.text()) for row in rows[5:] for node in row], [[]] * (4 * (len(rows) - 5)))
+            annual_reads = [None, 'linemate-annual-low', 'madness-annual', 'dimers-annual-first']
+            renewal_reads = [None, 'linemate-annual-low', 'madness-annual', 'dimers-annual-later']
+            feature_reads = [None, None, 'madness-filters', None]
+            expected_reads = [annual_reads, renewal_reads, annual_reads, annual_reads, [None] * 4,
+                              [None, 'linemate-platform', 'madness-platform', 'dimers-platform'],
+                              [None, None, 'madness-free', None], feature_reads, feature_reads, feature_reads]
+            self.assertEqual(len(rows), len(expected_reads))
+            self.assertEqual(len(comparison.all('time')), sum(key is not None for keys in expected_reads for key in keys))
+            for row, keys in zip(rows, expected_reads):
+                self.assertEqual(len(row), len(keys))
+                for node, key in zip(row, keys):
+                    times = node.all('time')
+                    self.assertEqual([n.attrs['datetime'] for n in times], [FACTS[key]['readAt']] if key else [])
+                    self.assertEqual([clean(n.text()) for n in times], [FACTS[key]['readAt'][:10]] if key else [])
             price_reads = [FACTS[f'{rival}-price']['readAt'] for rival in ('linemate', 'madness', 'dimers')]
-            self.assertEqual([n.attrs['datetime'] for n in comparison.all('time')], price_reads)
             self.assertFalse(comparison.all('a'))
 
             claims = [(n.attrs['data-claim'], clean(n.classes('claim-text')[0].text()))

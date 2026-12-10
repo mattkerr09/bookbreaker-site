@@ -128,6 +128,10 @@ class SearchPageTests(unittest.TestCase):
         self.assertIn(f'/{slug}/', links(rows[-1]))
         instructions, = [p for p in main.all('p') if 'read the receiving yards column' in clean(p.text())]
         self.assertEqual(links(instructions), [f'/{slug}/'])
+        self.assertIn('use the dates to choose the same last ten games in the log and in the checker',
+                      clean(instructions.text()))
+        desktop, = [n for n in main.all(attr='data-claim') if n.attrs['data-claim'] == 'desktop']
+        self.assertIn(desktop, main.all('aside')[0].all(attr='data-claim'))
         self.assertIn(PLAYER_SOURCES[1], links(rows[-1]))
         self.assertEqual(rows[-1].all('time')[0].attrs['datetime'], '2026-12-10')
         self.assertEqual(clean(rows[-1].all('td')[0].text()),

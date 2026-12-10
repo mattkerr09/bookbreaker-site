@@ -25,6 +25,10 @@ LINEMATE = {
 }
 
 
+def platform_read_cell(key: str) -> str:
+    return f'<td data-read-for="{e(key)}">{e(FACTS[key]["readAt"])}</td>'
+
+
 def app_checklist(x: dict) -> str:
     checklist = [
         [cell('Game count', True), cell('A count beside every rate'), cell('How many played games made this number?')],
@@ -33,7 +37,7 @@ def app_checklist(x: dict) -> str:
         [cell('Context', True), cell('Home or away, and opponent'), cell('Which games did a filter leave out?')],
     ]
     rows = [[fact(r + '-name', 'th'), fact(r + '-price', 'td'), fact(r + '-platform', 'td'),
-             fact(r + '-read', 'td')] for r in RIVALS]
+             fact(r + '-read', 'td'), platform_read_cell(r + '-platform')] for r in RIVALS]
     keys = [r + suffix for r in RIVALS for suffix in ('-name', '-price', '-platform', '-read')]
     keys += ['madness-filters', 'madness-free', 'linemate-rating']
     return f'''<h2>Read the denominator first</h2>
@@ -48,8 +52,8 @@ check that both parts of the answer moved with the rows.</p>
 <p>I make BookBreaker. It is in development. This table describes dated rival reads, so it is a starting point for checking
 choices rather than a claim about today’s checkout. Missing information stays missing. An App Store listing is not proof
 of a Windows version, and a monthly starting price is not a full yearly plan.</p>
-{table(['App', 'Stated price', 'Platform evidence', 'Price read at UTC'], rows, 'Rival reads, with no ranking')}
-<p>The Dimers row shows the stated prices on the date in the table. A free download can also have paid plans
+{table(['App', 'Stated price', 'Platform evidence', 'Price read at UTC', 'Platform read at UTC'], rows, 'Rival reads, with no ranking')}
+<p>The Dimers row shows the stated prices on the price read date. A free download can also have paid plans
 inside it. Read the plan that includes the stats you need, rather than treating the
 download price as the full cost of using every feature.</p>
 <h2>Where the available apps are ahead</h2>
@@ -71,16 +75,22 @@ whether the tool fits your research than a long list of feature names.</p>
 {onward(['free-nba-player-game-logs', 'pay-once-sports-stats-app', 'linemate-alternative'])}'''
 
 
+def fact_read_time(key: str) -> str:
+    read_at = FACTS[key]['readAt']
+    return f'Read <time datetime="{e(read_at)}">{e(long_date(read_at[:10]))}</time>'
+
+
 def cost_rows() -> list[list[str]]:
     rows = []
     for rival, first, later, label in (
         ('linemate', 'linemate-annual-low', 'linemate-annual-low', 'Lower annual listing'),
         ('linemate', 'linemate-annual-high', 'linemate-annual-high', 'Higher annual listing'),
         ('madness', 'madness-annual', 'madness-annual', 'Pro annual'),
-        ('dimers', 'dimers-annual-first', 'dimers-annual-later',
-         f"Stated price when read {FACTS['dimers-price']['readAt'].split('T')[0]}"),
+        ('dimers', 'dimers-annual-first', 'dimers-annual-later', 'Stated annual price'),
     ):
-        rows.append([fact(rival + '-name', 'th'), cell(label), fact(first, 'td'),
+        name_key = rival + '-name'
+        rows.append([f'<th scope="row">{fact(name_key, "span")}<br>{fact_read_time(name_key)}</th>',
+                     cell(label), f'<td>{fact(first, "span")}<br>{fact_read_time(first)}</td>',
                      *[cell(annual_cost(FACTS[first]['text'], FACTS[later]['text'], years)) for years in (1, 2, 3)]])
     rows.append([cell('BookBreaker (planned)', True), cell('No later updates'), cell('$39, includes year one'),
                  *[cell(planned_cost(years, False)) for years in (1, 2, 3)]])
@@ -163,12 +173,11 @@ the 2025 NFL regular season. Use the linked log to check which games reached 75 
 <p>If you want to read a player’s numbers on a phone today, start with that need. Moving to a planned desktop app changes
 where you work. A computer can suit a longer session with tables open beside one another. It does not solve the same task
 as a phone you already have in your hand.</p>
-{claim('desktop')}
 <h2>Check a count yourself</h2>
 <p>Open <a href="/nfl-player-stats/amon-ra-st-brown/">Amon-Ra St. Brown’s player page</a> and read the receiving yards
 column in his 2025 game log. Mark every game with 75 yards or more, including games
 with exactly 75 yards. Count all the rows to get the total games played. Keep both numbers beside any rate you write
-down. If you count just the last ten games, use the dates to choose the same ten rows in both views.</p>
+down. For a shorter count, use the dates to choose the same last ten games in the log and in the checker.</p>
 <p>To try a mark of your own, open the <a href="/streak-checker/">free streak checker</a> and choose the player and
 the number of games. It uses the latest played games in its data, so use the season log when you need the full 2025 count.</p>
 <h2>What an existing rating history adds</h2>
@@ -472,9 +481,9 @@ def no_account(x: dict) -> str:
     checks = [[cell('Sign-in screen', True), cell('Install the app and open it fresh'), cell('Whether a sign-up step comes before any numbers')],
               [cell('Privacy page', True), cell('Search it for account, email, sync, cloud and third parties'), cell('What the maker says it collects')],
               [cell('Offline test', True), cell('Turn off Wi-Fi, then open a saved view'), cell('Whether your history and data are local')]]
-    rows = [[fact(r + '-name', 'th'), fact(r + '-platform', 'td'), fact(r + '-read', 'td'), cell('Not recorded')]
+    rows = [[fact(r + '-name', 'th'), fact(r + '-platform', 'td'), platform_read_cell(r + '-platform'), cell('Not recorded')]
             for r in RIVALS]
-    keys = [r + suffix for r in RIVALS for suffix in ('-name', '-platform', '-read')]
+    keys = [r + suffix for r in RIVALS for suffix in ('-name', '-platform')]
     return f'''<h2>What “no account” means</h2>
 <p>An account is a record about you kept on the maker’s server. It usually holds an email address, a password and the
 settings tied to them. A stats app with no account skips that record. You open it and read numbers without signing up
@@ -498,9 +507,8 @@ are on the machine. To see the files, look in the AppData folder inside your use
 Application Support, in your home folder on a Mac. Copy that folder before you reinstall or move to a new computer. With
 no account, nothing restores it for you.</p>
 <h2>What the saved rival reads record</h2>
-<p>These reads were taken for prices and platforms. They do not say whether each app asks for an account, so that column
-is left as a gap. A blank means the notes are silent, not that an account is or is not required.</p>
-{table(['App', 'Platform evidence', 'Price read at UTC', 'Account rule as read'], rows, 'Rival reads, with no ranking')}
+<p>These reads show where each app runs. The saved notes leave the account rules open.</p>
+{table(['App', 'Platform evidence', 'Platform read at UTC', 'Account rule as read'], rows, 'Rival reads, with no ranking')}
 <h2>The planned approach</h2>
 {claim('keep')}{claim('price')}
 <p>A one-time licence fits a no-account design, because a key can be checked without a profile behind it. When the

@@ -20,7 +20,7 @@ SITE = SOURCE.parent
 sys.path.insert(0, str(SOURCE))
 
 from articles import WINDOWS_PLAYER, cost_rows, later
-from content import CLAIMS, FACTS, cta, e, fact, table
+from content import CLAIMS, FACTS, cta, e, table
 from costs import annual_cost, planned_cost
 import build
 from alternatives import ALTERNATIVE_PATHS
@@ -69,6 +69,30 @@ class BuildAndPageTests(unittest.TestCase):
         doc = Document(read('nba-player-stats-app/index.html')).root
         date_cell, = [node for node in doc.all('td') if node.attrs.get('data-fact') == 'dimers-read']
         self.assertEqual(clean(date_cell.text()), DIMERS_PRICE_READ)
+
+    def test_rival_table_dates_match_the_facts_in_each_row(self):
+        for slug, columns in (
+            ('nba-player-stats-app', [('Stated price', 'Price read at UTC', 'price'),
+                                     ('Platform evidence', 'Platform read at UTC', 'platform')]),
+            ('sports-stats-app-no-account', [('Platform evidence', 'Platform read at UTC', 'platform')]),
+        ):
+            doc = Document(read(f'{slug}/index.html')).root
+            rival_table, = [node for node in doc.all('table')
+                            if clean(node.all('caption')[0].text()) == 'Rival reads, with no ranking']
+            headers = [clean(node.text()) for node in rival_table.all('thead')[0].all('th')]
+            rows = rival_table.all('tbody')[0].all('tr')
+            self.assertEqual(len(rows), 3)
+            for rival, row in zip(('linemate', 'madness', 'dimers'), rows):
+                cells = row.all('th') + row.all('td')
+                self.assertEqual(cells[0].attrs['data-fact'], f'{rival}-name')
+                for fact_header, date_header, kind in columns:
+                    with self.subTest(page=slug, rival=rival, fact=kind):
+                        key = cells[headers.index(fact_header)].attrs['data-fact']
+                        self.assertEqual(key, f'{rival}-{kind}')
+                        date_cell = cells[headers.index(date_header)]
+                        if kind == 'platform':
+                            self.assertEqual(date_cell.attrs['data-read-for'], key)
+                        self.assertEqual(clean(date_cell.text()), FACTS[key]['readAt'])
 
     def test_inventory_sitemap_llms_and_no_extra_pages(self):
         self.assertEqual(len(SEARCH_PAGES), 10)
@@ -293,7 +317,7 @@ class BuildAndPageTests(unittest.TestCase):
         doc = Document(source).root
         tables = doc.all('main')[0].all('table')
         self.assertEqual(len(tables), 3)
-        self.assertEqual(clean(tables[2].all('thead')[0].all('th')[2].text()), 'Price read at UTC')
+        self.assertEqual(clean(tables[2].all('thead')[0].all('th')[2].text()), 'Platform read at UTC')
         rival_rows = tables[2].all('tbody')[0].all('tr')
         self.assertEqual(len(rival_rows), 3)
         for row in rival_rows:
@@ -357,8 +381,15 @@ class BuildAndPageTests(unittest.TestCase):
         self.assertIn(table(['App', 'Assumption', 'First annual price', '1 year total', '2 years total', '3 years total'], cost_rows(),
                             'Costs if the stated annual prices stay fixed'), read('pay-once-sports-stats-app/index.html'))
         self.assertEqual(len(cost_rows()), 6)
-        self.assertEqual({row[0] for row in cost_rows()[:4]},
-                         {fact(r + '-name', 'th') for r in ('linemate', 'madness', 'dimers')})
+        doc = Document(read('pay-once-sports-stats-app/index.html')).root
+        rows = doc.all('tbody')[0].all('tr')
+        self.assertEqual({node.attrs['data-fact'] for row in rows[:4] for node in row.all('th')[0].all('span')},
+                         {r + '-name' for r in ('linemate', 'madness', 'dimers')})
+        for row in rows[:4]:
+            for cell in (row.all('th')[0], row.all('td')[1]):
+                marked, = cell.all(attr='data-fact')
+                read_at, = cell.all('time')
+                self.assertEqual(read_at.attrs['datetime'], FACTS[marked.attrs['data-fact']]['readAt'])
 
     def test_build_is_repeatable_and_does_not_write_forbidden_files(self):
         paths = ['CNAME', '1d72346274f3ba1a3957eb72beea0f75.txt', '39a190ab445d73f57af4ed54a6992c18.txt',
