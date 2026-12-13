@@ -80,7 +80,7 @@
 
   function mount(root, compact) {
     var data = null;
-    var pending = null, needsResult = !compact;
+    var pending = null, retry = null, needsResult = !compact;
     var form = root.querySelector('form');
     var who = root.querySelector(compact ? '[data-player]' : '#who');
     var line = root.querySelector(compact ? '[data-line]' : '#line');
@@ -97,15 +97,17 @@
       return named.length ? named[named.length - 1] : null;
     }
     function showInputError(message) {
-      if (compact) status.textContent = message;
-      else out.innerHTML = '<p>' + message + '</p>';
+      if (compact) {
+        out.innerHTML = '';
+        status.textContent = message;
+      } else out.innerHTML = '<p>' + message + '</p>';
     }
     function render() {
       var p = find();
       if (!p) { showInputError('Choose a player from the list.'); return; }
       if (document.activeElement !== line && !line.dataset.touched) line.value = p.m;
-      var t = compact ? line.valueAsNumber : parseInt(line.value, 10);
-      if (!Number.isInteger(t) || t < 0) { showInputError('Type a whole number of yards, 0 or more.'); return; }
+      var t = String(line.value).trim() === '' ? NaN : Number(line.value);
+      if (!Number.isSafeInteger(t) || t < 0) { showInputError('Type a whole number of yards, 0 or more.'); return; }
       if (compact) {
         status.textContent = '';
         var read = root.querySelector('time');
@@ -122,24 +124,61 @@
         if (!response.ok) throw new Error('Player data request failed');
         return response.json();
       }).then(function (d) {
+        // Reject the whole response: skipping a bad game would change the window.
+        function validGame(g) {
+          return Array.isArray(g) && g.length === 3 && g.every(Number.isInteger) &&
+            g[1] >= 0 && g[1] < d.teams.length;
+        }
+        if (!d || !Array.isArray(d.teams) || !Array.isArray(d.players) || !d.players.length ||
+            !d.players.every(function (p) {
+              return p && typeof p.n === 'string' && p.n.trim() && Array.isArray(p.g) &&
+                p.g.length && p.g.every(validGame);
+            })) throw new Error('Player list unavailable');
         list.innerHTML = d.players.map(function (p) { return '<option value="' + esc(label(p)) + '"></option>'; }).join('');
         data = d;
         status.textContent = compact ? '' : d.players.length + ' players loaded. Data read ' + d.read + '.';
-        if (!compact) who.value = label(d.players.find(function (p) { return p.n === 'Justin Jefferson'; }) || d.players[0]);
+        if (!compact && !who.value.trim()) {
+          who.value = label(d.players.find(function (p) { return p.n === 'Justin Jefferson'; }) || d.players[0]);
+        }
+        if (retry) {
+          if (document.activeElement === retry) who.focus();
+          retry.remove();
+          retry = null;
+        }
         if (needsResult) render();
       }).catch(function () {
-        if (compact) status.textContent = 'Could not load players. Press Check to try again.';
+        data = null;
+        list.innerHTML = '';
+        if (needsResult) out.innerHTML = '';
+        status.textContent = compact ? 'Could not load players. Press Check to try again.' : 'Could not load players.';
+        if (!compact && !retry) {
+          retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'btn primary';
+          retry.textContent = 'Try again';
+          retry.addEventListener('click', load);
+          status.after(retry);
+        }
       }).finally(function () { pending = null; });
     }
     function update() {
       needsResult = true;
-      if (data) render(); else load();
+      if (data) render();
+      else {
+        if (compact) out.innerHTML = '';
+        load();
+      }
     }
     line.addEventListener('input', function () { line.dataset.touched = '1'; update(); });
     who.addEventListener('change', function () { delete line.dataset.touched; update(); });
     win.addEventListener('change', update);
     form.addEventListener('submit', function (event) { event.preventDefault(); update(); });
     if (compact) {
+      // Native validation can stop Check before a submit event is sent.
+      form.addEventListener('invalid', function () {
+        needsResult = false;
+        out.innerHTML = '';
+      }, true);
       form.addEventListener('focusin', load);
       form.addEventListener('pointerdown', load);
       form.querySelector('fieldset').disabled = false;

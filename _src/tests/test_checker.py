@@ -99,6 +99,239 @@ class CheckerTests(unittest.TestCase):
         self.assertTrue(any(not a['tooFew'] for a in got) and any(a['tooFew'] for a in got))
 
     @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_full_checker_retries_without_replacing_the_player(self):
+        self.check_full_retry('http')
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_full_checker_retries_an_empty_player_list(self):
+        self.check_full_retry('empty')
+
+    def check_full_retry(self, failure):
+        program = r"""
+const assert = require('node:assert/strict');
+const data = require(process.argv[1]);
+const wait = () => new Promise(resolve => setImmediate(resolve));
+const control = (value = '') => ({
+  value, dataset: {}, events: {},
+  addEventListener(name, fn) { this.events[name] = fn; },
+  focus() { document.activeElement = this; },
+  remove() { this.removed = true; },
+});
+const empty = process.argv[3] === 'empty';
+let attempts = 0, retry;
+const who = control(), line = control('250'), win = control('5'), result = {};
+const status = {after(button) { assert.ok(!retry); retry = button; }};
+const form = control();
+form.querySelector = () => ({});
+const root = {querySelector: name => ({
+  form, '#who': who, '#line': line, '#win': win, '#result': result, '.checker-status': status,
+})[name]};
+const document = {getElementById: () => root, createElement: tag => {
+  assert.equal(tag, 'button');
+  return control();
+}};
+const fetch = async url => {
+  assert.equal(url, '/streak-checker/nfl.json');
+  attempts++;
+  if (empty && attempts === 1) return {ok: true, json: async () => ({...data, players: []})};
+  return {ok: empty || attempts > 2, json: async () => data};
+};
+const source = require('node:fs').readFileSync(process.argv[2], 'utf8');
+require('node:vm').runInNewContext(source, {window: {}, document, fetch});
+(async () => {
+  await wait();
+  assert.match(status.textContent, /Could not load players/);
+  assert.equal(retry.textContent, 'Try again');
+  retry.events.click();
+  retry.events.click();
+  await wait();
+  assert.equal(attempts, 2);
+  if (empty) {
+    assert.ok(retry.removed);
+    assert.match(status.textContent, /players loaded/);
+    assert.match(result.innerHTML, /Justin Jefferson/);
+    assert.match(result.innerHTML, /last 5 games/);
+    return;
+  }
+  assert.match(status.textContent, /Could not load players/);
+  retry.events.click();
+  who.value = 'Josh Allen';
+  line.events.input();
+  retry.focus();
+  await wait();
+  assert.equal(attempts, 3);
+  assert.ok(retry.removed);
+  assert.equal(document.activeElement, who);
+  assert.match(result.innerHTML, /Josh Allen, 250\+ passing yards/);
+  assert.match(result.innerHTML, /last 5 games/);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run(['node', '-e', program, str(SITE / 'streak-checker/nfl.json'),
+                                 str(SITE / 'streak-checker/checker.js'), failure], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_yardage_validation_and_retry_in_both_modes(self):
+        program = r"""
+const assert = require('node:assert/strict');
+const source = require('node:fs').readFileSync(process.argv[1], 'utf8');
+const wait = () => new Promise(resolve => setImmediate(resolve));
+const field = (value = '') => ({
+  value, dataset: {}, events: {}, innerHTML: '',
+  get valueAsNumber() { return Number(this.value); },
+  addEventListener(name, fn) { this.events[name] = fn; },
+  remove() { this.removed = true; },
+});
+async function run(compact) {
+  const form = field(), list = field(), status = field(), out = field();
+  const who = field('Justin Jefferson'), line = field('60'), win = field('10');
+  if (compact) out.innerHTML = 'Previous example';
+  let attempts = 0, retry;
+  status.after = button => { assert.ok(!retry); retry = button; };
+  form.querySelector = name => name === 'datalist' ? list : field();
+  const root = {querySelector: name => ({
+    form, time: field(), '#who': who, '#line': line, '#win': win, '#result': out, '.checker-status': status,
+    '[data-player]': who, '[data-line]': line, '[data-window]': win, '[data-result]': out, '.home-checker-status': status,
+  })[name]};
+  const window = {};
+  const document = {getElementById: () => compact ? null : root, createElement: () => field()};
+  const bad = [[9, 0], [9, 0, null], [9, 0, 59.5], [9, 0, '219'], null, [9, 1, 219], [null, 0, 219]];
+  const fetch = async url => {
+    assert.equal(url, '/streak-checker/nfl.json');
+    if (++attempts === 1) return {ok: false, status: 503};
+    const games = [0, -3, 79, 44, 33, 58, 74, 86, 74, 219].map((yards, day) => [day, 0, yards]);
+    if (attempts <= bad.length + 1) games[9] = bad[attempts - 2];
+    return {ok: true, json: async () => ({
+      epoch: '2026-01-01', read: '2026-01-10', teams: ['Opponent'],
+      players: [{n: 'Justin Jefferson', p: 'WR', t: 'MIN', s: 'receiving yards', m: 60, g: games}],
+    })};
+  };
+  const submit = () => form.events.submit({preventDefault() {}});
+  require('node:vm').runInNewContext(source, {window, document, fetch});
+  if (compact) {
+    window.StreakChecker.mount(root, true);
+    submit();
+  }
+  for (let i = 1; i <= bad.length + 1; i++) {
+    await wait();
+    assert.equal(attempts, i);
+    assert.match(status.textContent, /Could not load players/);
+    assert.equal(list.innerHTML, '');
+    assert.equal(out.innerHTML, '');
+    if (compact) assert.match(status.textContent, /Press Check/);
+    else assert.equal(retry.textContent, 'Try again');
+    const again = compact ? submit : retry.events.click;
+    again();
+    again();
+  }
+  await wait();
+  assert.equal(attempts, bad.length + 2);
+  assert.doesNotMatch(status.textContent, /Could not load/);
+  assert.match(list.innerHTML, /Justin Jefferson/);
+  assert.match(out.innerHTML, /Justin Jefferson, 60\+ receiving yards/);
+  assert.match(out.innerHTML, />5 of 10</);
+  if (!compact) {
+    assert.ok(retry.removed);
+    for (const yards of [0, -3]) assert.ok(out.innerHTML.includes('<td>' + yards + '</td><td>No</td>'));
+    assert.ok(out.innerHTML.includes('<td>219</td><td>Yes</td>'));
+  }
+  for (const input of ['74.9', '', '   ', '-1', '9007199254740992', '1e309']) {
+    line.value = input;
+    line.events.input();
+    assert.match(compact ? status.textContent : out.innerHTML, /whole number/, input);
+    assert.doesNotMatch(out.innerHTML, /receiving yards|of 10/);
+  }
+  for (const [input, yards, count] of [['1e2', 100, 1], ['0', 0, 9], ['74', 74, 5],
+                                       ['9007199254740991', Number.MAX_SAFE_INTEGER, 0]]) {
+    line.value = input;
+    line.events.input();
+    assert.ok(out.innerHTML.includes('Justin Jefferson, ' + yards + '+ receiving yards'), input);
+    assert.ok(out.innerHTML.includes('>' + count + ' of 10<'), input);
+  }
+  submit();
+  assert.equal(attempts, bad.length + 2);
+}
+run(false).then(() => run(true)).catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run(['node', '-e', program, str(SITE / 'streak-checker/checker.js')],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_home_clears_stale_results_on_check_and_invalid_input(self):
+        program = r"""
+const assert = require('node:assert/strict');
+const source = require('node:fs').readFileSync(process.argv[1], 'utf8');
+const wait = () => new Promise(resolve => setImmediate(resolve));
+const field = value => ({
+  value, dataset: {}, events: {}, get valueAsNumber() { return Number(this.value); },
+  addEventListener(name, fn) { this.events[name] = fn; },
+});
+const player = {n: 'Justin Jefferson', p: 'WR', t: 'MIN', s: 'receiving yards', m: 60,
+  g: [0, -3, 79, 44, 33, 58, 74, 86, 74, 219].map((yards, day) => [day, 0, yards])};
+async function run(prefetch, scenario) {
+  const form = field(), who = field('Josh Allen'), line = field('235'), win = field('10');
+  const status = {}, result = {innerHTML: 'Josh Allen, 4 of 10'};
+  form.querySelector = () => ({});
+  const root = {querySelector: name => ({
+    form, '[data-player]': who, '[data-line]': line, '[data-window]': win,
+    '[data-result]': result, '.home-checker-status': status, time: {},
+  })[name]};
+  const window = {}, document = {getElementById: () => null};
+  let release, requests = 0;
+  const fetch = () => new Promise(resolve => { requests++; release = resolve; });
+  require('node:vm').runInNewContext(source, {window, document, fetch});
+  window.StreakChecker.mount(root, true);
+  if (prefetch) form.events.focusin();
+  assert.equal(requests, prefetch ? 1 : 0);
+  assert.equal(result.innerHTML, 'Josh Allen, 4 of 10');
+  const submit = () => form.events.submit({preventDefault() {}});
+  who.value = player.n;
+  submit();
+  if (scenario === 'pending') {
+    assert.equal(result.innerHTML, '');
+    assert.equal(status.textContent, 'Loading players.');
+    await wait();
+    assert.equal(result.innerHTML, '');
+  }
+  assert.equal(requests, 1);
+  release({ok: true, json: async () => ({players: [player], teams: ['Opponent'], read: '2026-01-10'})});
+  await wait();
+  assert.match(result.innerHTML, /Justin Jefferson, 60\+ receiving yards/);
+  assert.match(result.innerHTML, />5 of 10</);
+  if (scenario === 'player') {
+    who.value = 'Unknown';
+    submit();
+    assert.match(status.textContent, /Choose a player/);
+    assert.equal(result.innerHTML, '');
+    who.value = player.n;
+  } else if (scenario === 'line') {
+    line.value = '59.5';
+    line.events.input();
+    assert.match(status.textContent, /whole number/);
+    assert.equal(result.innerHTML, '');
+    line.value = '60';
+  } else if (scenario === 'native') {
+    who.value = '';
+    form.events.invalid({target: who});
+    assert.equal(result.innerHTML, '');
+    who.value = player.n;
+  }
+  submit();
+  assert.equal(status.textContent, '');
+  assert.match(result.innerHTML, />5 of 10</);
+  assert.equal(requests, 1);
+}
+run(process.argv[2] === 'prefetch', process.argv[3]).catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        for mode, case in [('prefetch', 'pending'), ('fresh', 'pending'), ('fresh', 'player'),
+                           ('fresh', 'line'), ('fresh', 'native')]:
+            with self.subTest(mode=mode, case=case):
+                result = subprocess.run(['node', '-e', program, str(SITE / 'streak-checker/checker.js'), mode, case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
     def test_home_loads_only_on_interaction_and_retries_a_failed_request(self):
         player = next(p for p in self.by_name['Josh Allen'] if p['s'] == 'passing yards')
         expected = reference([g[2] for g in player['g']], 250, 10)
@@ -122,7 +355,7 @@ const who = element({value: 'Josh Allen', focus() {
   document.activeElement = this;
   form.events.focusin();
 }});
-const line = element({valueAsNumber: 250});
+const line = element({value: '250'});
 const win = element({value: '10'});
 const status = element({textContent: ''});
 const result = {innerHTML: 'Static result'};
@@ -163,6 +396,7 @@ vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
   assert.equal(result.innerHTML, 'Static result');
   assert.match(status.textContent, /Press Check to try again/);
   form.events.submit({preventDefault() {}});
+  line.events.input();
   await wait();
   assert.equal(requests.length, 2);
   assert.match(list.innerHTML, /Josh Allen/);
