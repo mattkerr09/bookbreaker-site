@@ -102,7 +102,9 @@ class BuildAndPageTests(unittest.TestCase):
         core = {'index.html', 'pricing/index.html', 'privacy/index.html', 'support/index.html', 'about/index.html',
                 'streak-checker/index.html', 'nfl-team-points-checker/index.html', '404.html'}
         data = {*SEARCH_PATHS, *ALTERNATIVE_PATHS, *DATA_PATHS, *PLAYER_PATHS, *ADDED_PATHS, 'nfl-player-runs/index.html'}
-        self.assertEqual(set(PUBLISHED), core | data | {'home.js', 'streak-checker/nfl.json',
+        # 11fedf59:sitemap.xml restored 118 articles. Their forms load the script in archive.py.
+        self.assertEqual(set(PUBLISHED), core | data | set(RESTORED) | {build.archive.SCRIPT,
+                         'home.js', 'streak-checker/nfl.json',
                          'streak-checker/checker.js', 'nfl-team-points-checker/nfl.json',
                          'nfl-team-points-checker/checker.js', 'llms.txt', 'robots.txt', 'sitemap.xml', 'README.md'})
         actual = {str(p.relative_to(SITE)) for p in SITE.rglob('*.html')

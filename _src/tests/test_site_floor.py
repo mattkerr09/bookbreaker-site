@@ -20,6 +20,7 @@ import build
 import check
 import og
 from content import CLAIMS, FACTS, NFL_LICENSE_LABEL
+from old_urls import RESTORED
 from page_rules import Document, Node, clean
 from alternatives import ALTERNATIVE_PAGES, ALTERNATIVE_PATHS
 from build import SEARCH_PAGES
@@ -130,7 +131,8 @@ class SiteFloorTests(unittest.TestCase):
                 links = {n.attrs['href']: n.attrs for n in head.all('link')}
                 is_article = (rel.split('/')[0] in {p['slug'] for p in SEARCH_PAGES}
                               or rel.startswith(('nfl-team-scoring/', 'nfl-player-stats/'))
-                              or rel in ALTERNATIVE_PATHS
+                              # 11fedf59:_src/archive.py renders the recovered pages as Articles.
+                              or rel in ALTERNATIVE_PATHS or rel in RESTORED
                               or rel == 'nfl-player-runs/index.html')
                 expected_type = 'article' if is_article else 'website'
                 self.assertEqual(meta['og:type'], expected_type)

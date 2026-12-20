@@ -244,7 +244,7 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 <p class="foot-head">Guides</p>
 {guide_links()}
 </div>
-<div>
+{archive.footer() if is_home and ORIGIN == old_urls.ORIGIN else ''}<div>
 <p class="foot-head">Company</p>
 <p><a href="/about/">About</a></p>
 <p>Made by Kerr &amp; Company</p>

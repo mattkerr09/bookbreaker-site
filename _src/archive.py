@@ -48,6 +48,18 @@ def link(path):
     return f'<a href="{path}">{escape(ARTICLES[path]["title"])}</a>'
 
 
+def footer():
+    return f"""<div>
+<p class="foot-head">Archive</p>
+<p><a href="/calculators/">Probability calculators</a></p>
+<p><a href="/guides/">Guides by topic and audience</a></p>
+<p><a href="{DIRECTORY}">Gaming directory by state</a></p>
+<p><a href="/vs/">Tool comparisons</a></p>
+<p><a href="/offers/">Welcome credit history</a></p>
+</div>
+"""
+
+
 # 272aa076:go/* carried state codes even for jurisdictions with no
 # individual directory page. These are source records, not current licences.
 SINGLE = {'DE': 'Delaware', 'MT': 'Montana', 'NH': 'New Hampshire', 'OR': 'Oregon', 'RI': 'Rhode Island'}
@@ -116,14 +128,14 @@ def state_record(item):
     lead = (f'The 2026-09-24 directory listed {len(names)} online '
             f'{"operators" if len(names) != 1 else "operator"} in {item["state"]}. '
             f'The record named the {item["regulator"]} as the state authority.')
-    body = '<h2>Online operators in the snapshot</h2><p>' + escape(', '.join(names)) + '.</p>'
+    state = escape(item['state'])
+    body = f'<h2>Online operators in {state}</h2><p>' + escape(', '.join(names)) + '.</p>'
     if other:
         body += ('<h2>Separate exchange listings</h2><p>' + ' and '.join(other) +
-                 ' were listed separately. Including them brings the directory total to '
+                 f' brought the total for {state} to '
                  f'{len(names) + len(other)}. The licence count excludes exchanges.</p>')
     body += '<h2>Local record</h2><p>' + escape(item['local']) + '</p>'
-    body += ('<p>This list reflects the state coverage recorded at the time. Check the state '
-             'authority for current licensing, restrictions and self-exclusion information.</p>')
+    body += '<p>Check with the state authority for current licensing, restrictions and self-exclusion information.</p>'
     return lead, body
 
 

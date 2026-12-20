@@ -46,7 +46,11 @@ LEFTOVERS = ["guides", "sportsbooks", "calculators", "go", "promo-codes", "vs", 
 
 
 def published_paths() -> list[str]:
-    return [*PUBLISHED, *ALTERNATIVE_PATHS, *build.ADDED_PATHS]
+    paths = [*PUBLISHED, *ALTERNATIVE_PATHS, *build.ADDED_PATHS]
+    if OWN_HOST == old_urls.HOST:
+        paths.extend(old_urls.RESTORED)
+        paths.append(archive.SCRIPT)
+    return paths
 
 
 def allowed_hosts() -> set[str]:
@@ -171,6 +175,10 @@ NAMES_BY_FILE = {
 
 
 def scan_archive_fields(rel, text):
+    if rel == 'index.html':
+        # The home footer links only to the directory index. Still scan the label.
+        return text.replace(f'<a href="{archive.DIRECTORY}">', '<a href="">')
+
     def replace(match):
         path = match['url'].removeprefix(old_urls.ORIGIN)
         return match['prefix'] if path in REGISTERED else match[0]
@@ -194,7 +202,6 @@ def main() -> int:
     redirects = {rel: old_urls.moved_page(target) for rel, target in REDIRECTS.items()} if OWN_HOST == old_urls.HOST else {}
     recovered = build.recovered_files() if redirects else {}
     fails.extend(old_urls.tree_issues(SITE, recovered))
-    paths.extend(rel for rel in recovered if rel not in redirects)
     for rel in [*paths, *redirects]:
         p = SITE / rel
         if not p.exists():
@@ -204,7 +211,7 @@ def main() -> int:
         if rel not in redirects:
             published[rel] = text
         visible = text.replace(PLAUSIBLE_OPTIONS, "\n\n", 1) if rel == "home.js" else text
-        if rel in recovered or (recovered and rel == 'sitemap.xml'):
+        if rel in recovered or (recovered and rel in ('sitemap.xml', 'index.html')):
             visible = scan_archive_fields(rel, visible)
         visible = RECORDED_NAMES.sub("", DOMAIN.sub("", re.sub(r"<script[^>]*src=\"[^\"]*\"", "", visible)))
         for m in BANNED.finditer(visible):
