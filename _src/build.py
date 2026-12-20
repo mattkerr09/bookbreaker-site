@@ -12,6 +12,7 @@ import re
 from functools import partial
 from pathlib import Path
 
+import archive
 import old_urls
 import worked_examples
 import alternatives
@@ -501,6 +502,8 @@ def robots(origin: str) -> str:
 def sitemap(origin: str) -> str:
     dates = {**CORE_MODIFIED, **{f"/{p['slug']}/": p.get("modified", CHECKED_ISO)
                                 for p in ARTICLE_PAGES}}
+    if origin == old_urls.ORIGIN:
+        dates.update(dict.fromkeys(archive.ARTICLES, archive.MODIFIED))
     entries = "".join(f"<url><loc>{origin}{path}</loc><lastmod>{modified}</lastmod></url>\n"
                       for path, modified in dates.items())
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -619,6 +622,11 @@ def article(config: dict, body: str) -> str:
             + '</section><div class="search-body">' + body + '</div></article>')
 
 
+def recovered_files():
+    render = partial(page, ground=og.palette(CSS)["bg"])
+    return {**archive.pages(render, ORIGIN), **old_urls.redirect_pages()}
+
+
 def main() -> None:
     x = example()
     colours = og.palette(CSS)
@@ -707,9 +715,10 @@ def main() -> None:
         files[f"{config['slug']}/index.html"] = render(f"/{config['slug']}/", config['title'], config['description'],
                                                       body, "search", schemas)
     if ORIGIN == old_urls.ORIGIN:
-        if set(files) & old_urls.REDIRECTS.keys():
-            raise ValueError('A redirect would overwrite a content page')
-        files.update(old_urls.redirect_pages())
+        recovered = recovered_files()
+        if set(files) & recovered.keys():
+            raise ValueError('A recovered file would overwrite a content page')
+        files.update(recovered)
     for rel, text in files.items():
         out = SITE / rel
         data = text.encode("utf-8")

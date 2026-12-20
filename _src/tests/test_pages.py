@@ -24,6 +24,7 @@ from articles import WINDOWS_PLAYER, cost_rows, later
 from content import CLAIMS, FACTS, cta, e, table
 from costs import annual_cost, planned_cost
 import build
+from old_urls import RESTORED
 from alternatives import ALTERNATIVE_PATHS
 from build import ADDED_PATHS, ORIGIN, PLAYER_SEARCH_PAGES, SEARCH_PAGES, SEARCH_UPDATED
 from check import published_paths
@@ -107,17 +108,20 @@ class BuildAndPageTests(unittest.TestCase):
         actual = {str(p.relative_to(SITE)) for p in SITE.rglob('*.html')
                   if not any(part.startswith('.') for part in p.relative_to(SITE).parts)
                   and p.relative_to(SITE).parts[0] != '_src'}
-        # 5342e721 deleted these routes. Keep them disjoint from content pages.
-        self.assertEqual(len(REDIRECTS), 174)
+        # 272aa076 before 5342e721: 118 articles and 56 aliases (see test_destinations).
+        self.assertEqual(len(REDIRECTS), 56)
+        self.assertEqual(len(RESTORED), 118)
+        self.assertEqual(len(set(RESTORED) | set(REDIRECTS)), 174)
+        self.assertFalse(set(RESTORED) & (core | data))
         self.assertFalse(set(REDIRECTS) & (core | data))
-        self.assertEqual(actual, core | data | set(REDIRECTS))
+        self.assertEqual(actual, core | data | set(REDIRECTS) | set(RESTORED))
         sitemap = ET.fromstring(read('sitemap.xml'))
         ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
         entries = {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in sitemap}
         expected_urls = {ORIGIN + p for p in ('/', '/pricing/', '/privacy/', '/support/', '/about/', '/streak-checker/',
                                              '/nfl-team-points-checker/')} | {
             f'{ORIGIN}/{p["slug"]}/' for p in build.ARTICLE_PAGES}
-        self.assertEqual(set(entries), expected_urls)
+        self.assertEqual(set(entries), expected_urls | {ORIGIN + path for path in RESTORED.values()})
         # b5c90469 added three dated worked counts on December 20.
         examples = {'ashton-jeanty', 'jahmyr-gibbs', 'patrick-mahomes'}
         for page in PLAYER_SEARCH_PAGES:
@@ -145,7 +149,7 @@ class BuildAndPageTests(unittest.TestCase):
             self.assertIn(page['note'], llms)
         # The only guide files now allowed are the exact retired URLs.
         self.assertEqual({str(p.relative_to(SITE)) for p in (SITE / 'guides').rglob('*') if p.is_file()},
-                         {path for path in REDIRECTS if path.startswith('guides/')})
+                         {path for path in [*REDIRECTS, *RESTORED] if path.startswith('guides/')})
 
     def test_llms_urls_have_built_files(self):
         urls = re.findall(r'\]\(([^)\s]+)\)|((?:https?://|//)[^\s<>()\]]+)', read('llms.txt'))
@@ -426,7 +430,7 @@ class BuildAndPageTests(unittest.TestCase):
 
     def test_build_is_repeatable_and_does_not_write_forbidden_files(self):
         paths = ['CNAME', '1d72346274f3ba1a3957eb72beea0f75.txt', '046f838bd0f838e0697cabb6abc8d87d.txt',
-                 'og.png', 'icon-192.png', *PUBLISHED, *REDIRECTS]
+                 'og.png', 'icon-192.png', *PUBLISHED, *REDIRECTS, *RESTORED, build.archive.SCRIPT]
         before = {path: hashlib.sha256((SITE / path).read_bytes()).hexdigest() for path in paths}
         result = subprocess.run([sys.executable, str(SOURCE / 'build.py')], cwd=SITE, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)

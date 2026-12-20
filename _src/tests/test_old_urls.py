@@ -20,16 +20,19 @@ class RecoveryTests(unittest.TestCase):
         files = recovery.deleted_pages()
         self.assertEqual(len(files), 174)
         dates = recovery.sitemap_dates()
-        self.assertEqual(len(dates), 331)
-        self.assertEqual(len(ET.parse(SITE / 'sitemap.xml').getroot()), 331)
+        # 272aa076: 118 of the 174 had their own content. See also
+        # 224761e5:CHECK-VERDICT.md for the 331 pre-existing entries.
+        self.assertEqual(len(dates), 331 + 118)
+        self.assertEqual(len(ET.parse(SITE / 'sitemap.xml').getroot()), 331 + 118)
         self.assertEqual([rel for rel in files if not recovery.public_file(recovery.url_path(rel))], [])
         self.assertEqual(recovery.check_moves(files, dates), [])
 
     def test_redirect_canonical_is_destination_even_for_first_batch(self):
-        source = (SITE / 'calculators/index.html').read_text()
+        # 272aa076:calculators/index.html was a real index. Its Kelly guide was an alias.
+        source = (SITE / 'guides/how-to-use-the-kelly-criterion/index.html').read_text()
         head = recovery.PageHead(source)
         self.assertEqual(head.canonicals, [recovery.ORIGIN + head.links[0]])
-        self.assertEqual(head.links, ['/streak-checker/'])
+        self.assertEqual(head.links, ['/calculators/kelly/'])
 
     def test_audit_table_matches_history_and_each_link(self):
         with (SITE / '_build/old_url_destinations.tsv').open() as stream:
@@ -39,13 +42,18 @@ class RecoveryTests(unittest.TestCase):
         for row in rows:
             old = urlsplit(row['old_url']).path
             head = recovery.PageHead(recovery.public_file(old).read_text())
-            self.assertEqual([recovery.ORIGIN + link for link in head.links], [row['destination']])
+            if row['destination'] == row['old_url']:
+                self.assertEqual(head.canonicals, [row['old_url']])
+                self.assertEqual(head.refresh, [])
+            else:
+                self.assertEqual([recovery.ORIGIN + link for link in head.links], [row['destination']])
             self.assertTrue(row['why'].strip())
         targets = {urlsplit(row['old_url']).path: urlsplit(row['destination']).path for row in rows}
-        self.assertEqual(targets['/guides/nfl-key-numbers/'], '/nfl-team-points-checker/')
-        self.assertEqual(targets['/guides/why-your-best-sport-is-probably-noise/'], '/is-a-10-game-trend-reliable/')
-        self.assertEqual(targets['/terms/'], '/pricing/')
-        self.assertEqual(targets['/account-longevity/'], '/sports-stats-app-no-account/')
+        # At 272aa076 these three were articles and the fourth was an alias.
+        self.assertEqual(targets['/guides/nfl-key-numbers/'], '/guides/nfl-key-numbers/')
+        self.assertEqual(targets['/guides/why-your-best-sport-is-probably-noise/'], '/guides/why-your-best-sport-is-probably-noise/')
+        self.assertEqual(targets['/terms/'], '/terms/')
+        self.assertEqual(targets['/account-longevity/'], '/guides/how-to-avoid-getting-limited/')
 
     def test_bad_or_extra_legacy_files_are_rejected(self):
         import old_urls
@@ -119,7 +127,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_old_guide_aliases_use_the_same_final_calculator(self):
         # These guides were already zero-delay moves in the parent of 5342e721.
-        from old_urls import REDIRECTS
+        from old_urls import REDIRECTS, RESTORED
         for guide, calculator in [
             ('how-to-convert-a-bonus-bet', 'bonus-bet-conversion'),
             ('how-to-hedge-a-bet', 'hedge'),
@@ -130,7 +138,7 @@ class RecoveryTests(unittest.TestCase):
             ('what-is-a-profit-boost-worth', 'profit-boost'),
         ]:
             self.assertEqual(REDIRECTS[f'guides/{guide}/index.html'],
-                             REDIRECTS[f'calculators/{calculator}/index.html'], guide)
+                             RESTORED[f'calculators/{calculator}/index.html'], guide)
 
     def test_worked_example_regeneration_is_idempotent(self):
         from worked_examples import updated_player_page
@@ -190,14 +198,14 @@ class RecoveryTests(unittest.TestCase):
         import io
         from contextlib import redirect_stdout
         original = Path.read_text
-        stub = SITE / 'calculators/index.html'
+        stub = SITE / 'account-longevity/index.html'
         for wrong in (stub.read_text().replace('0; url=', '1; url='),
                       stub.read_text().replace('<a href=', '<a hidden href='),
                       stub.read_text().replace('</head>', '<meta name="robots" content="noindex"></head>')):
             with patch.object(Path, 'read_text', lambda p, *a, **kw: wrong if p == stub else original(p, *a, **kw)):
                 with redirect_stdout(io.StringIO()) as log:
                     self.assertEqual(check.main(), 1)
-                self.assertIn('calculators/index.html: missing or invalid redirect', log.getvalue())
+                self.assertIn('account-longevity/index.html: missing or invalid redirect', log.getvalue())
 
     def test_all_ten_selection_slots_must_be_accounted_for(self):
         from worked_examples import read_selection

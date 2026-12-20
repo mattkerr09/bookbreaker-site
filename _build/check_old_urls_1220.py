@@ -5,6 +5,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
+from io import BytesIO
 import json
 import re
 import subprocess
@@ -14,7 +15,8 @@ import xml.etree.ElementTree as ET
 SITE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(SITE / "_src"), str(SITE / "scripts")]
 from stage_public import public
-from old_urls import REDIRECTS, MOVED_TEXT, ORIGIN, moved_page
+import archive
+from old_urls import RESTORED, REDIRECTS, MOVED_TEXT, ORIGIN, moved_page
 from worked_examples import BYLINE, EXAMPLE_ID, MODIFIED, PLAYERS, UNIDENTIFIED
 
 PIVOT = "5342e721"
@@ -86,51 +88,102 @@ def sitemap_dates():
             for entry in tree.findall(namespace + "url")}
 
 
+def originals(files, revision="272aa076"):
+    # Read only the deleted public HTML. Never trust the new TSV as evidence
+    # of the old page's purpose (224761e5:CHECK-VERDICT.md, findings 1-2).
+    result = subprocess.run(["git", "-C", str(SITE), "cat-file", "--batch"],
+                            input="".join(f"{revision}:{file}\n" for file in files).encode(),
+                            check=True, capture_output=True)
+    stream = BytesIO(result.stdout)
+    for file in files:
+        _, kind, size = stream.readline().split()
+        if kind != b"blob":
+            raise ValueError(file)
+        yield file, stream.read(int(size)).decode()
+        if stream.read(1) != b"\n":
+            raise ValueError(file)
+
+
+def historical_target(file, original):
+    head = PageHead(original)
+    if not head.refresh:
+        return url_path(file)
+    if file.startswith("go/"):
+        return "/sportsbooks/#operator-" + file.split("/")[1]
+    refresh, = head.refresh
+    return refresh.split("url=")[1]
+
+
 def check_moves(files, dates):
     problems = []
     absent = []
     listed_paths = {urlsplit(url).path.rstrip("/").removesuffix("/index.html")
                     for url in dates}
-    if files != list(REDIRECTS) or len(files) != 174:
-        problems.append("Redirect inventory differs from the deleted HTML files")
-    if len(dates) != 331 or len(ET.parse(SITE / "sitemap.xml").getroot()) != 331:
-        problems.append("Expected 331 distinct sitemap entries")
+    if files != sorted([*RESTORED, *REDIRECTS]) or len(files) != 174:
+        problems.append("Recovery inventory differs from the deleted HTML files")
+    # 272aa076 contained 118 real pages in addition to the 331 current URLs.
+    if len(dates) != 449 or len(ET.parse(SITE / "sitemap.xml").getroot()) != 449:
+        problems.append("Expected 449 distinct sitemap entries")
     checked = 0
-    for file in files:
+    for file, original in originals(files):
         path = url_path(file)
-        if path.rstrip("/") in listed_paths:
-            problems.append(f"{path} is in the sitemap")
+        expected = historical_target(file, original)
         page = public_file(path)
         if page is None:
             absent.append(file)
             continue
         source = page.read_text(encoding="utf-8")
         head = PageHead(source)
-        refresh = re.fullmatch(r"0\s*;\s*url=(/(?:[a-z0-9-]+/)*)", head.refresh[0], re.I) \
+        if expected == path:
+            schemas = [json.loads(value) for value in
+                       re.findall(r'<script type="application/ld\+json">(.*?)</script>', source, re.S)]
+            modified = [obj.get("dateModified") for obj in schemas if obj.get("@type") == "Article"]
+            old_date = re.search(r'<time datetime="(\d{4}-\d{2}-\d{2})"', original)
+            if (not old_date or f'Original page <time datetime="{old_date[1]}">' not in source
+                    or file not in RESTORED or head.refresh or head.has_base or "noindex" in source.lower()
+                    or head.canonicals != [ORIGIN + path] or modified != [archive.MODIFIED]
+                    or dates.get(ORIGIN + path) != archive.MODIFIED or source.count("<h1>") != 1
+                    or len(" ".join(head.main_text)) < 200
+                    or ('data-calc="' in original and '<form data-method="' not in source)
+                    or (path == "/responsible-gambling/" and not all(
+                        item in source for item in ('tel:+18006973738', 'sms:+18006973738', 'self-exclusion')))):
+                problems.append(f"{path} needs its own dated, indexable article")
+                continue
+            checked += 1
+            continue
+        if path.rstrip("/") in listed_paths:
+            problems.append(f"{path} is in the sitemap")
+        refresh = re.fullmatch(r"0\s*;\s*url=(/(?:[a-z0-9_-]+/)*(?:#[a-z0-9_-]+)?)", head.refresh[0], re.I) \
             if len(head.refresh) == 1 else None
         if not refresh or head.links != [refresh[1]]:
             problems.append(f"{path} needs one zero-delay refresh and a matching link")
             continue
         target = refresh[1]
+        canonical, _, anchor = target.partition("#")
+        # 287cb3b2 uses an anchor for navigation and the page URL for indexing.
         # The old-domain move must agree with the final page, just as in
         # _src/redirects.py. A self-canonical contradicts the zero-delay move.
-        if (target != REDIRECTS.get(file) or head.canonicals != [ORIGIN + target]
+        if (target != expected or target != REDIRECTS.get(file) or head.canonicals != [ORIGIN + canonical]
                 or head.has_base or "noindex" in source.lower()
                 or MOVED_TEXT not in " ".join(" ".join(head.main_text).split())
                 or source != moved_page(target)):
             problems.append(f"{path} needs the registered destination canonical, visible link and moved notice")
             continue
-        target_file = public_file(target)
-        if ORIGIN + target not in dates or target_file is None:
+        target_file = public_file(canonical)
+        if ORIGIN + canonical not in dates or target_file is None:
             problems.append(f"{path} points to {target}, which is not a built sitemap page")
             continue
-        target_head = PageHead(target_file.read_text(encoding="utf-8"))
-        if target_head.canonicals != [ORIGIN + target] or target_head.refresh:
+        final = target_file.read_text(encoding="utf-8")
+        target_head = PageHead(final)
+        if anchor and final.count(f' id="{anchor}"') != 1:
+            problems.append(f"{path} needs a unique destination section {anchor}")
+            continue
+        if target_head.canonicals != [ORIGIN + canonical] or target_head.refresh or "noindex" in final.lower():
             problems.append(f"{path} points to {target}, which is not a final canonical page")
             continue
         checked += 1
     if absent:
-        problems.append(f"{len(absent)} moved pages missing: " + ", ".join(map(url_path, absent)))
+        problems.append(f"{len(absent)} historical pages missing: " + ", ".join(map(url_path, absent)))
     print(f"Verified {checked}/{len(files)} deleted HTML routes in the static Pages output")
     return problems
 

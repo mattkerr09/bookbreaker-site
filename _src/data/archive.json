@@ -1,0 +1,1353 @@
+{
+  "/ai-assistants/": {
+    "title": "How BookBreaker worked with AI assistants",
+    "lead": "The Mac version bundled a local MCP server. Claude Code and Claude Desktop could pass two values to the engine and receive a computed answer instead of estimating it in a chat.",
+    "body": "In release 0.1.62 the server was the overlay-engine executable inside the app bundle, started with the mcp argument over standard input and output. With inputs of −145 and +125, it returned 57.34% for the first outcome. The four methods differed by 0.39 percentage points. The browser tools below work without that Mac installation.",
+    "source_date": "2026-11-04"
+  },
+  "/ask/": {
+    "title": "Ask BookBreaker, with example answers",
+    "lead": "Ask turned an English question into a calculation. The answer included a table so you could check the inputs and the assumptions used by the old Mac engine.",
+    "body": "One example asked for the fair chances behind −150 and +130. Version 0.1.62 reported 58.2% and 41.8% after removing a 3.36% margin. The two percentages sum to 100%. If you use simple proportional scaling instead, expect a slightly different result.",
+    "source_date": "2026-11-04"
+  },
+  "/best/best-arbitrage-betting-software/": {
+    "title": "How to compare two-sided scanners",
+    "lead": "Look for a fill rate alongside the quoted difference. A scanner can show two matching entries even when one has already changed by the time the second request arrives.",
+    "body": "None of the nine tools in the original survey published that rate. Test a sample by recording both source timestamps, the rounded amounts and whether both confirmations arrived. Include failed pairs in the denominator. A list of completed pairs alone hides how often the comparison failed.",
+    "source_date": "2026-11-04"
+  },
+  "/best/best-bet-tracker/": {
+    "title": "What a results tracker should measure",
+    "lead": "A tracker needs to distinguish the quality of a series from the size of the entries. Record both the actual return and the return with the same weight on every observation.",
+    "body": "A log of 220 results showed 5.91%, with an interval from −7.0% to 18.9%. Both a loss and a gain fit that record. Check whether the tracker exports the original rows, separates open items and lets you see how much one large result changed the total.",
+    "source_date": "2026-11-04"
+  },
+  "/best/best-ev-betting-software/": {
+    "title": "How to compare expected value software",
+    "lead": "Look for the range across probability estimates. The same two inputs can produce different answers even when every program performs its arithmetic correctly.",
+    "body": "In the archived test, four ways of removing a margin disagreed by 0.39 points. Recalculate the expected value with both endpoints. If the sign changes, the conclusion depends on the model. Check the source time and the fraction of observations that could actually be confirmed.",
+    "source_date": "2026-11-04"
+  },
+  "/best/best-odds-screen/": {
+    "title": "How to compare live price screens",
+    "lead": "Ask where the clock starts. A screen can refresh every second while its provider sends observations that are already several seconds old.",
+    "body": "With 5.4 seconds of feed delay, a quote labelled ten seconds old at the screen is 15.4 seconds old at source. Compare two feeds on the same events. Keep original timestamps, time of receipt and time of display in separate columns. Count missing timestamps separately.",
+    "source_date": "2026-11-04"
+  },
+  "/calculators/arbitrage/": {
+    "title": "Two-way equal return calculator",
+    "lead": "Divide each reciprocal by the sum of both reciprocals to get its share. This assumes exactly one outcome occurs and both entries stand.",
+    "body": "For 1,000 units at 2.10 and 2.05, the amounts are 493.98 and 506.02. The equalised gain before rounding is about 37.35. Rounding to 490 and 500 reduces the smaller gain to 35.",
+    "calculation": "split",
+    "inputs": {
+      "First multiplier": 2.1,
+      "Second multiplier": 2.05,
+      "Total units": 1000.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/bet-and-get/": {
+    "title": "Qualifying credit calculator",
+    "lead": "Multiply the face amount by the fraction retained and the probability of receiving it. Subtract the average cost of qualifying once.",
+    "body": "The historical example assumed an unconditional 200 credit, 60.6% conversion and a cost of 0.23 on five units. Using that rounded rate leaves 120.97. A condition on the result reduces the expected value.",
+    "calculation": "qualify",
+    "inputs": {
+      "Face value": 200.0,
+      "Conversion (%)": 60.6,
+      "Qualifying cost": 0.23,
+      "Chance of qualifying (%)": 100.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/bonus-bet-conversion/": {
+    "title": "Nonreturnable credit conversion",
+    "lead": "The first result returns only the gain on the credit. Divide that gain by the opposite multiplier to equalise the two net outcomes.",
+    "body": "At +200 and −230, a 1,000 credit has a potential gain of 2,000. The balancing amount is about 1,394, leaving about 606 or 60.6% of face value if both entries stand.",
+    "calculation": "credit",
+    "inputs": {
+      "Credit": 1000.0,
+      "First multiplier": 3.0,
+      "Other multiplier": 1.434782609
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/breakeven/": {
+    "title": "Break-even rate calculator",
+    "lead": "Divide the cost of one failure by the sum of that cost and the gain on one success. This is the frequency at which average gains cancel average losses.",
+    "body": "A gain of 100 against a cost of 110 requires 52.38%. Equal amounts require 50%. Raising the gain to 150 against a cost of 100 lowers the threshold to 40%.",
+    "calculation": "threshold",
+    "inputs": {
+      "Gain on success": 100.0,
+      "Cost of failure": 110.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/closing-line-value/": {
+    "title": "Closing line value calculator",
+    "lead": "Divide the entry multiplier by the final multiplier and subtract one. The comparison uses the raw close, including its margin.",
+    "body": "The historical pair +110 and −105 gives +7.56%. This describes a change between two observations. Without the opposite side at the close, the result cannot separate a changed estimate from a changed margin.",
+    "calculation": "closing",
+    "inputs": {
+      "Entry multiplier": 2.1,
+      "Closing multiplier": 1.952380952
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/deposit-match/": {
+    "title": "Deposit match and turnover calculator",
+    "lead": "Multiply the deposit plus the match by the required multiple. The match less the cost of that turnover gives the remaining value.",
+    "body": "With 1,000 on each side and a tenfold requirement, the total is 20,000. At 5% the full match disappears. Terms based on the match alone would produce a different result.",
+    "calculation": "match",
+    "inputs": {
+      "Deposit": 1000.0,
+      "Match": 1000.0,
+      "Turnover multiple": 10.0,
+      "Cost (%)": 5.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/dutching/": {
+    "title": "Dutching calculator for three outcomes",
+    "lead": "Allocate the total in proportion to each reciprocal. The three mutually exclusive outcomes then have equal gross values before rounding.",
+    "body": "The example divides 300 into 131.83, 85.30 and 82.87. Each branch returns about 290.03, leaving a loss of 9.97. A fourth possible result would break the assumption of full coverage.",
+    "calculation": "three",
+    "inputs": {
+      "First multiplier": 2.2,
+      "Second multiplier": 3.4,
+      "Third multiplier": 3.5,
+      "Total units": 300.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/effective-bets/": {
+    "title": "Effective sample size calculator",
+    "lead": "For equal weights and common pairwise correlation r, the effective count is n / (1 + (n − 1) × r). Here n is the original count.",
+    "body": "Twelve observations at 45% correlation give 12 divided by 5.95, or about 2.02 independent observations. At zero correlation all twelve count. At 100% they act like one.",
+    "calculation": "effective",
+    "inputs": {
+      "Observations": 12.0,
+      "Correlation (%)": 45.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/expected-value/": {
+    "title": "Expected value calculator",
+    "lead": "Multiply the probability by the gross decimal multiplier and subtract one for the original unit. This assumes the other outcome returns zero.",
+    "body": "With 57.34% and 2.20 the mean gain is 26.15% using the displayed inputs. The old engine printed 26.14% using greater precision. The break-even rate is 45.45%.",
+    "calculation": "mean",
+    "inputs": {
+      "Decimal multiplier": 2.2,
+      "Probability (%)": 57.34
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/hedge/": {
+    "title": "Hedge calculator for two outcomes",
+    "lead": "Divide the original gross return by the opposing multiplier. Subtract both costs from the original gross return to see what remains under either result.",
+    "body": "In the archived example 100 at +250 returns 350 on success. At −400 the opposing amount is 280. The combined cost is 380, so the equalised outcome is a loss of 30.",
+    "calculation": "balance",
+    "inputs": {
+      "Original amount": 100.0,
+      "Original multiplier": 3.5,
+      "Opposite multiplier": 1.25
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/hold/": {
+    "title": "Two-way margin calculator",
+    "lead": "Add the reciprocals to calculate the implied total. The fraction retained on balanced volume is one minus the reciprocal of that total.",
+    "body": "Two values of −110 imply 1.0476 together. The excess above one is 4.76 percentage points. Dividing that excess by the total gives 4.55% of balanced volume.",
+    "calculation": "margin",
+    "inputs": {
+      "First multiplier": 1.909090909,
+      "Second multiplier": 1.909090909
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/": {
+    "title": "Probability and statistics calculators",
+    "lead": "Choose a question to see the original worked example and change its inputs. Values are hypothetical units. Each tool runs locally and the worked examples remain readable without scripts.",
+    "body": "Decimal multipliers include the initial unit unless the example specifies a nonreturnable credit. A calculated threshold describes the inputs. It does not establish how often a result will occur.",
+    "source_date": "2026-11-06"
+  },
+  "/calculators/kelly/": {
+    "title": "Kelly criterion calculator",
+    "lead": "The full Kelly fraction is (multiplier × probability − 1) divided by (multiplier − 1). The example applies a fraction, floors negative allocations at zero and caps the share of the balance.",
+    "body": "At a 2.20 multiplier and 57.34%, the original unrounded model reported 21.79% full Kelly. A quarter of that exceeds the 5% cap, so the example uses 500.00 of 10,000. The displayed inputs alone give 21.79% when rounded. Small changes in the probability can change the result sharply.",
+    "calculation": "kelly",
+    "inputs": {
+      "Decimal multiplier": 2.2,
+      "Probability (%)": 57.34,
+      "Balance": 10000.0,
+      "Fraction (%)": 25.0,
+      "Cap (%)": 5.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/low-hold/": {
+    "title": "Comparing turnover costs",
+    "lead": "Apply each margin to the same volume. The difference measures the change in cost when the underlying conditions are identical.",
+    "body": "For 10,000 units, 0.010% costs 1.00 and 3.981% costs 398.10. The difference is 397.10. This comparison assumes both sources cover exactly the same outcome and time period.",
+    "calculation": "cost",
+    "inputs": {
+      "Volume": 10000.0,
+      "Combined cost (%)": 0.01,
+      "Single source cost (%)": 3.981
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/middle/": {
+    "title": "One-point middle calculator",
+    "lead": "Between 2.5 and 3.5, only the integer three qualifies twice. Outside, one side qualifies. The mean gross return per unit is the multiplier times one plus the hit rate, divided by two.",
+    "body": "The example needs 4.76% to break even. A 15.79% hit rate gives about 10.53% net. A 4.21% hit rate between 4.5 and 5.5 gives about −0.53%.",
+    "calculation": "window",
+    "inputs": {
+      "Multiplier on each side": 1.909090909,
+      "Window hits (%)": 15.79
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/no-sweat-bet/": {
+    "title": "Conditional refund calculator",
+    "lead": "A refund issued only on a loss has a mean value equal to the amount times the probability of that loss times the usable fraction.",
+    "body": "At 1,000 units, 50% and 75% conversion, the refund component averages 375. At 60% probability it averages 450. This excludes the original result and assumes the credit is used before expiry.",
+    "calculation": "refund",
+    "inputs": {
+      "Amount": 1000.0,
+      "Chance of loss (%)": 50.0,
+      "Conversion (%)": 75.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/no-vig-odds/": {
+    "title": "Removing a two-way margin",
+    "lead": "Proportional scaling divides each reciprocal by their sum. The additive method subtracts half the excess from each. The power method finds an exponent that makes the two adjusted values sum to one.",
+    "body": "For −145 and +125, the first outcome was 57.11% by proportional scaling, 57.37% by the additive and two-way Shin methods, and 57.50% by power. The four-method mean was 57.34%.",
+    "calculation": "normalize",
+    "inputs": {
+      "First multiplier": 1.689655172,
+      "Second multiplier": 2.25
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/odds-converter/": {
+    "title": "American and decimal conversion",
+    "lead": "For a positive value divide by 100 and add one. For a negative value divide 100 by its magnitude and add one. Take the reciprocal for the implied chance.",
+    "body": "At −110 the decimal value is 1.909 and the implied chance is 52.38%. At +150 the figures are 2.500 and 40%. These figures include any margin in the input.",
+    "calculation": "convert",
+    "inputs": {
+      "American value": -110.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/parlay/": {
+    "title": "Combined multiplier calculator",
+    "lead": "Multiply the gross factors together. For independent events with equal probabilities the joint chance is the individual chance raised to the number of events.",
+    "body": "Four equal −110 factors give about 12.28 in net gain per unit if all four occur. At 50% each, the independent probability is one in sixteen. The corresponding fair net gain would be 15.",
+    "calculation": "product",
+    "inputs": {
+      "Number of events": 4.0,
+      "Multiplier per event": 1.909090909,
+      "Chance per event (%)": 50.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/pickem-ev/": {
+    "title": "All-correct entry calculator",
+    "lead": "For an all-correct format, the per-selection break-even chance is the nth root of one divided by the multiplier. This assumes independent selections with equal chances.",
+    "body": "Two selections returning three times the entry need 57.74% each. Three at six times need 55.03%. A format returning partial credit for near misses needs a separate term for each possible result.",
+    "calculation": "entry",
+    "inputs": {
+      "Number of selections": 3.0,
+      "Return multiple": 6.0,
+      "Chance per selection (%)": 50.0,
+      "Entry cost": 1.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/poisson/": {
+    "title": "Poisson score calculator",
+    "lead": "Model each score as an independent Poisson count. Multiply the two probability masses for each possible score and add cells by result.",
+    "body": "At 1.6 and 1.2 expected goals, the home side wins 46.66%, a draw occurs 24.71% and the away side wins 28.63%. Above 2.5 goals has 53.05%. Exactly three accounts for 22.25%.",
+    "calculation": "poisson",
+    "inputs": {
+      "Expected home goals": 1.6,
+      "Expected away goals": 1.2
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/prediction-market-odds/": {
+    "title": "Prediction contract cost converter",
+    "lead": "Divide the total fee by the number of contracts and add it to the unit cost. For a contract that returns 100 cents or zero, that cost in cents is the break-even percentage.",
+    "body": "At 47 cents and 100 contracts the old Kalshi example added 175 cents in fees. The result was 48.75 cents each. The Polymarket US example added 173 cents, giving 48.73. Enter a total fee for a new comparison.",
+    "calculation": "contract",
+    "inputs": {
+      "Unit cost in cents": 47.0,
+      "Contracts": 100.0,
+      "Total fees in cents": 175.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/profit-boost/": {
+    "title": "Profit increase calculator",
+    "lead": "The increase applies only to the gain. Subtract one from the gross multiplier, multiply that part by the increase factor, then restore the starting unit.",
+    "body": "For a 50% increase on 100 at a multiplier of two, the original gain is 100. The extra 50 makes the gross amount 250. Increasing the entire 200 by half would overstate it by 50.",
+    "calculation": "increase",
+    "inputs": {
+      "Base multiplier": 2.0,
+      "Increase (%)": 50.0,
+      "Amount": 100.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/round-robin/": {
+    "title": "Round robin calculator",
+    "lead": "Count every combination of the chosen size. The successful groups are the combinations drawn only from correct selections. The groups can share results.",
+    "body": "Three selections in pairs produce three groups at 25 each, or 75 in total. With two correct, one pair returns 91.12 for a net 16.12. With three correct, the total returned is 273.35.",
+    "calculation": "groups",
+    "inputs": {
+      "Selections": 3.0,
+      "Group size": 2.0,
+      "Correct selections": 2.0,
+      "Cost per group": 25.0,
+      "Multiplier per selection": 1.909090909
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/spread-to-moneyline/": {
+    "title": "NFL point margin to win probability",
+    "lead": "The original table grouped 3,023 NFL games with both closing measures from 2015 through 2025. It kept only margins seen in at least 40 games. Enter a listed margin to look up the average adjusted chance.",
+    "body": "At three points the model gave 59.74%, equivalent to −148. The team won 259 of 432 decisive games, or 60.0%. At seven the estimate was 74.14%, equivalent to −287. The observed counts exclude ties.",
+    "calculation": "football",
+    "inputs": {
+      "Point margin": 3.0
+    },
+    "source_date": "2026-11-06"
+  },
+  "/calculators/totals-middle/": {
+    "title": "Totals middle calculator",
+    "lead": "Use the area of a normal curve between two half points to estimate the chance that both conditions hold. One condition holds outside the interval. A count of actual scores may differ.",
+    "body": "From 44.5 to 47.5 the integers are 45, 46 and 47. With a mean of 46 and assumed standard deviation of 13 the estimate is 9.19%. The break-even rate at the example multiplier is 4.76%.",
+    "calculation": "totals",
+    "inputs": {
+      "Lower half point": 44.5,
+      "Upper half point": 47.5,
+      "Mean total": 46.0,
+      "Standard deviation": 13.0,
+      "Multiplier on each side": 1.909090909
+    },
+    "source_date": "2026-11-06"
+  },
+  "/download/": {
+    "title": "BookBreaker for Mac download history",
+    "lead": "The download described on this page was version 0.1.62 of the earlier Mac analysis tool. Its 34.9 MB disk image was for Apple silicon and macOS 14 or later.",
+    "body": "That installer belongs to the previous release. The current sports statistics app is in development for Mac and Windows. There is no current desktop installer to activate. You can use the NFL streak checker in your browser now without downloading an app.",
+    "source_date": "2026-11-04"
+  },
+  "/for/arbitrage-bettors/": {
+    "title": "Checking both sides of a pair",
+    "lead": "The two numbers on a comparison screen leave out two practical questions. Can both entries be confirmed, and what happens after the amounts are rounded?",
+    "body": "At multipliers of 2.10 and 2.05, the historical example allocated 490 and 500 units. The two gross outcomes are 1,029 and 1,025. Against 990 combined, the smaller gain is 35, or 3.54%. If one entry fails, the calculation no longer describes the possible results.",
+    "source_date": "2026-11-04"
+  },
+  "/for/bonus-hunters/": {
+    "title": "Comparing restricted credits",
+    "lead": "A credit with a face value of 1,000 may disappear when it is used. Check whether the starting amount comes back with the result and whether the credit is divided into smaller pieces.",
+    "body": "At a multiplier of two with an even chance of success, a nonreturnable 1,000 credit produces either 1,000 or zero. The mean is 500 before any further conditions. A deadline, qualifying result or turnover requirement can lower that figure again.",
+    "source_date": "2026-11-04"
+  },
+  "/for/ev-bettors/": {
+    "title": "How uncertain is an expected return?",
+    "lead": "Start with the model behind the probability. On the same pair of inputs, −145 and +125, four common methods gave the first outcome between 57.11% and 57.50%.",
+    "body": "That 0.39 percentage point difference changes the expected return by 0.858 points at a 2.20 multiplier. To check the calculation, multiply each probability by 2.20 and subtract one. This range measures disagreement among methods. All four can still miss together.",
+    "source_date": "2026-11-04"
+  },
+  "/for/new-bettors/": {
+    "title": "A first look at break-even rates",
+    "lead": "A 50% success rate can lose money even when each outcome is equally likely. The return on a success determines how often you need one.",
+    "body": "In the example, a success gains 100 units and a failure costs 110. Eleven successes and ten failures cancel out. That requires 11 of 21, or 52.38%. Keep the original terms beside each result so that a change in the return does not get lost in the overall count.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-a-betting-model-improves-itself/": {
+    "title": "How a probability model learns from errors",
+    "lead": "The original scorer compared four methods on a log of 60 observations. Each method made an estimate before the close. The scorer then squared the distance from the closing reference and averaged those errors.",
+    "body": "A miss of four percentage points contributes four times as much as a miss of two. Compare scaled scores only within the same run. A lower score indicates closer agreement with that reference. To measure performance against actual results, score the forecasts against outcomes too.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-old-is-the-price-on-your-screen/": {
+    "title": "How old is the number on your screen?",
+    "lead": "A source time tells you when the value was observed. A receipt time only tells you when it arrived. Polling, transmission and rendering all add delay.",
+    "body": "For an unstamped observation the old engine used a minimum age of two seconds. That was an assumption. Keep it separate from measured delays. If an observation arrived ten seconds ago and took five seconds to arrive, its age at source is fifteen seconds.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-avoid-getting-limited/": {
+    "title": "Why an account limit can change",
+    "lead": "A provider can restrict an account under its terms, including reducing the amount it accepts. The old guide found no reliable way to prevent this. A displayed amount alone does not confirm acceptance.",
+    "body": "Keep the original request, time, accepted amount and any notice of changed terms. Compare the confirmation with your record before marking an entry complete. Ask the provider about discrepancies and follow its rules. Rounding amounts can change the arithmetic and cannot remove an account restriction.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-choose-an-odds-feed/": {
+    "title": "Comparing sports data feeds",
+    "lead": "Convert each plan into a month of the same workload. The old survey found feeds metered by credits, others by objects returned and some with a separate per-minute limit.",
+    "body": "In the October 2026 comparison, one API counted a live request by market and region, with historical requests costing ten times as many credits. SportsGameOdds counted objects. Three markets across two regions at 100 refreshes would use 600 live credits in the first model. Measure objects per response before comparing the second.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-grade-your-own-bets/": {
+    "title": "Grading a result against its original terms",
+    "lead": "Save the threshold, time, event, side and rules at entry. Grade against that record even when the final reference has moved. A half point can turn an exact tie into a result.",
+    "body": "For example, a final score of 24 reaches 23.5, equals 24 and falls short of 24.5. Record the equality separately when the rules return the original amount. Keep voids and unresolved rows out of the settled count and reconcile the totals against the source.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-line-shop/": {
+    "title": "Comparing quotes for the same outcome",
+    "lead": "First match the event, side, time period and treatment of ties. A larger multiplier at a different threshold answers a different question.",
+    "body": "In the original two-sided example, −110 on each side implied a 4.55% margin on balanced volume. Moving one quote changes that calculation. Compare the reciprocal of each decimal multiplier, keeping timestamps alongside both. A value that disappeared before confirmation belongs in the comparison log, outside the completed sample.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-read-a-betslip-into-your-record/": {
+    "title": "Reading a receipt into a results log",
+    "lead": "An open receipt can show a possible return before anything has settled. The original example displayed “To Win $45.45” from the moment the entry was made.",
+    "body": "Copy the event, amount, reference number, threshold and time first. Leave the outcome blank until the source marks it final. Check whether the final amount includes the original cost before calculating the net result. Match later screenshots by reference number to avoid counting one entry twice.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-stake-an-arbitrage-in-round-numbers/": {
+    "title": "What rounding costs in a two-way split",
+    "lead": "For 1,000 units split between multipliers of 2.10 and 2.05, the equal-return amounts round to 493.98 and 506.02. The smaller net outcome is about 37.35.",
+    "body": "Using 490 and 500 instead leaves 10 unallocated. Multiply each amount separately and subtract the 990 used. The smaller result falls to 35.00, a reduction of about 2.35. Test both outcomes after rounding because the smaller one can switch sides.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-tell-if-your-model-actually-works/": {
+    "title": "Testing a model on later results",
+    "lead": "Put results in time order and reserve the last 30% before fitting the model. Randomly splitting observations from the same day can give both samples information about the same event.",
+    "body": "With 100 dated observations, fit on the first 70 and score on the final 30. Keep events together at the boundary. Save the rules before opening the later sample. Once you use its errors to tune the model, the next test needs fresh data.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/how-to-track-your-betting-results/": {
+    "title": "Tracking results and their uncertainty",
+    "lead": "Keep the entry time, original terms, closing comparison and settlement on one row. Report the weighted return alongside the result of giving each row equal weight.",
+    "body": "The original 220-row record returned 5.91%. Its interval ran from −7.0% to 18.9%, so the record could not establish a positive long-run result. Split out open entries and check whether several results came from the same event before interpreting the interval.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/": {
+    "title": "Guides to probability and sports records",
+    "lead": "Start with the difference between a count, a model and an assumption. Then follow a calculation from the time a value was observed to the way a final result was recorded.",
+    "body": "For your own data, decide which observations belong together and keep a later sample untouched. The articles below explain where an apparently convincing pattern can come from.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/kalshi-vs-polymarket-arbitrage-after-fees/": {
+    "title": "Kalshi and Polymarket US fees in a paired example",
+    "lead": "Two opposite contracts can cost less than one unit together and still cost more than one after fees. The historical comparison used 100 contracts and calculated each fee separately.",
+    "body": "At 47 cents, the example recorded 1.75 units in fees on Kalshi and 1.73 on Polymarket US. The corresponding unit costs were 48.75 and 48.73 cents. The baseball series sometimes had a different rate. Check that settlement rules match before interpreting a comparison. These are historical calculations.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/nfl-key-numbers/": {
+    "title": "How often NFL games end three or seven points apart",
+    "lead": "Across 3,028 regular season and playoff games from 2015 through 2025, the final margin was exactly three points in 14.83% of games and seven in 8.69%. One point accounted for 4.52%.",
+    "body": "Subtract the smaller final score from the larger and count each game once. Moving a threshold from 2.5 to 3.5 changes the classification of every three-point finish. A smooth distribution can miss that cluster because touchdowns and field goals put more games on particular margins.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-a-clock-you-cannot-trust-does-to-a-price/": {
+    "title": "When the source clock runs ahead",
+    "lead": "A future timestamp can make stale data look new. The earlier engine rejected observations stamped more than 120 seconds ahead of its own clock and reported the number excluded.",
+    "body": "Compare source and receipt times on the same time scale. A consistent offset across all observations suggests a clock issue. A single jump can point to one malformed record. Keep the excluded count beside the remaining sample so a quiet feed can be distinguished from a rejected one.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-does-it-mean-that-a-number-is-measured/": {
+    "title": "Was the number measured or assumed?",
+    "lead": "The old guide separated arithmetic, observations and assumptions. A 4.76% break-even threshold follows from the two multipliers. No extra games can change that arithmetic.",
+    "body": "The share of actual games falling inside a window is measured. It needs a numerator, denominator and dates. A model that assumes a 13-point standard deviation can estimate a share even with no games. Label that input explicitly and repeat the calculation with a different value to see what depends on it.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-is-a-push-in-betting/": {
+    "title": "When a result lands exactly on the line",
+    "lead": "A push returns the original amount when the result equals a whole-number threshold under those rules. An integer score can equal three but cannot equal 2.5.",
+    "body": "In the Poisson example with means of 1.6 and 1.2 goals, exactly three total goals had a probability of 22.25%. Keep that branch separate from both sides. Excluding it changes the denominator, so label any rate calculated only from decisive games.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-is-a-round-robin-bet/": {
+    "title": "How a round robin counts combinations",
+    "lead": "For three selections taken two at a time the combinations are AB, AC and BC. That makes three entries. Each selection appears twice, so these entries share outcomes.",
+    "body": "At 25 units per pair the total is 75. Two correct selections complete one pair. All three complete every pair. For n selections in groups of k, the count is n factorial divided by k factorial and by the factorial of n minus k.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-is-a-same-game-parlay-worth/": {
+    "title": "Why same-game probabilities depend on each other",
+    "lead": "Multiplying individual probabilities assumes independence. A quarterback reaching a yardage threshold can change the chance that a receiver in the same game reaches theirs.",
+    "body": "Count games in which both events occur. Divide by all eligible games for the joint rate, or by games with the first event for the conditional rate. If each event happened in half the games and both happened in four of ten, the joint rate is 40%. Independence would give 25%.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-is-a-sharp-sportsbook/": {
+    "title": "Which source should anchor a probability estimate?",
+    "lead": "A reference is useful when it incorporates new information promptly and agrees with later observations. A large list of sources can repeat the same underlying feed.",
+    "body": "In the example at −145 and +125, four methods put the first outcome between 57.11% and 57.50% even before changing the reference source. Hold the method fixed while comparing sources. Record when each value changed and test the estimates against later results.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-is-a-totals-middle-worth/": {
+    "title": "Counting the scores inside a totals window",
+    "lead": "Above 44.5 and below 47.5 leaves exactly three possible integer totals. They are 45, 46 and 47. Count each game once, even though both conditions are true inside the window.",
+    "body": "At the example multipliers the break-even share is 4.76%. Compare that with a dated sample of actual totals. A model estimate based on a smooth curve can obscure clusters at common football scores. Check whether the conclusion changes when one boundary moves.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-is-arbitrage-betting/": {
+    "title": "When two reciprocal values add to less than one",
+    "lead": "For complementary outcomes with decimal multipliers of 2.10 and 2.05, the reciprocals total about 0.964. Dividing one by that sum and subtracting one gives about 3.73%.",
+    "body": "That calculation assumes the two outcomes cover every possibility and both entries stand. Different rules on ties, a rejected entry or a cancellation can leave a third outcome. Recompute each branch with rounded amounts before interpreting the example.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/what-is-bankroll-management/": {
+    "title": "Managing a finite balance",
+    "lead": "A fixed percentage shrinks the amount exposed as a balance falls. A fixed amount takes a larger fraction after each loss. Separate outstanding commitments from the balance still available.",
+    "body": "The original example used a full Kelly fraction of 8.33%. A quarter of that is about 2.08%. Applying the fraction independently to several events can understate their combined exposure, especially when they depend on one result. The calculation is sensitive to errors in the assumed probability.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/when-do-bonus-bets-expire/": {
+    "title": "What happens when a credit expires?",
+    "lead": "In the example a 100-unit credit had an estimated conversion value of 75.00 until its deadline. At expiry the unused value dropped to zero. The example assumed no gradual decline.",
+    "body": "Keep the issue date, time zone and final permitted use separate from the closing date for enrolment. If a credit arrives in pieces, each piece can have its own deadline. A summary that adds all pieces together can count value that has already expired.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/which-welcome-offer-to-do-first/": {
+    "title": "Comparing welcome offers with different conditions",
+    "lead": "Check the qualifying step and turnover requirement before comparing headline amounts. A credit issued unconditionally has a different value from one that only appears after a particular result.",
+    "body": "For a 1,000 match on 1,000 with ten times the combined amount required, turnover is 20,000. A 5% cost consumes the entire match. Compare the remaining value after conditions, including expiry and any cap. A larger headline can leave less.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/why-a-losing-method-is-demoted-not-deleted/": {
+    "title": "Why a model keeps a weak method",
+    "lead": "Removing a poorly performing method also removes the observations that would show it recovering. The original engine kept four methods and reserved a minimum weight for each.",
+    "body": "The additive method received 5.9% of the total. Five percentage points came from the floor and 0.9 from the remaining allocation. Keep scoring every method on the same later cases. Compare the combined errors with and without the floor to measure its cost.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/why-a-model-should-forget-old-data/": {
+    "title": "When old calibration data goes stale",
+    "lead": "The earlier model learned a weight for each source. When its calibration was more than 90 days old, the engine marked the estimate stale and kept the observation visible.",
+    "body": "Ninety days was a design choice. Test it by fitting on an earlier period and grouping later errors by calibration age. If the errors rise well before the cutoff, a single label may give too little warning. Keep the original date beside each weight.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/why-your-best-sport-is-probably-noise/": {
+    "title": "Why your best sport may be noise",
+    "lead": "Testing one category at a 5% false alarm rate gives a one-in-twenty chance of a false signal under the null. Searching many categories increases the chance that at least one looks convincing.",
+    "body": "For independent tests, subtract 0.95 raised to the number of tests from one. Five tests give 22.6%, ten give 40.1% and twenty give 64.2%. Overlapping categories change those figures. Choose a comparison in advance and repeat it on later data.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/why-your-bets-get-rejected/": {
+    "title": "Why a displayed quote gets rejected",
+    "lead": "A display can lag behind the source. Add the provider delay, polling interval, rendering time and time taken to respond. A value marked ten seconds old on a feed running 5.4 seconds behind is already 15.4 seconds old.",
+    "body": "Log the displayed value and the actual confirmation separately. Group changes and rejections by age at source. Include all requests in each group. Looking only at completed ones removes the very cases needed to measure the delay.",
+    "source_date": "2026-11-04"
+  },
+  "/guides/why-your-worst-case-is-worse-than-it-looks/": {
+    "title": "How several losses can arrive together",
+    "lead": "Adding the largest possible loss on every open item gives a conservative bound. Whether those losses can occur together depends on how the items are related.",
+    "body": "With twelve equally weighted observations and average pairwise correlation of 0.45, the effective count is about two. Several entries tied to the same game can move together. Group them by shared outcome and work through the joint cases, including which results cannot coexist.",
+    "source_date": "2026-11-04"
+  },
+  "/how-it-works/": {
+    "title": "How the earlier BookBreaker engine worked",
+    "lead": "The Mac app translated questions into calculations. Ask used a projection for questions such as whether a player would pass for 300 yards. The engine compared forecasts with outcomes from seasons held out of training.",
+    "body": "Other tools compared four probability methods, checked timestamps and separated open records from settled results. The current browser checker counts recorded games. A count of games at 300 yards or more describes the sample and does not forecast the next game.",
+    "source_date": "2026-11-04"
+  },
+  "/how-we-are-paid/": {
+    "title": "How BookBreaker was paid",
+    "lead": "The original disclosure said no operator, exchange or fantasy site paid BookBreaker at the time. The previous site counted clicks through its own router before opening an external page.",
+    "body": "The disclosure described how a paid placement would be marked with an Ad label, a named partner and a sponsored link attribute. The archived directory contains no operator links. The current pricing page explains the planned desktop product separately.",
+    "source_date": "2026-11-02"
+  },
+  "/offers/": {
+    "title": "How welcome credits were valued",
+    "lead": "The old comparison sorted credits by what remained after qualifying costs. It separated unconditional credits from refunds that depended on the result. The figures were based on a 4.0 multiplier and a 2% combined margin.",
+    "body": "For example, a Fanatics headline of 1,000 gave a modelled 667.01 under the original assumptions. The estimate depended on both entries being accepted and standing. A refund required a separate probability calculation. No offer here is presented as available today.",
+    "source_date": "2026-11-04",
+    "records": [
+      {
+        "provider": "Fanatics",
+        "structure": "Ten daily instalments of matched credit",
+        "states": "AZ CO CT DC IA IL IN KS KY LA MA MD MI MO NC NJ NY OH PA TN VA VT WV WY"
+      },
+      {
+        "provider": "Fanatics",
+        "structure": "Credit after a single qualifying entry",
+        "states": "AZ CO CT DC IA IL IN KS KY LA MA MD MI MO NC NJ OH PA TN VA VT WV WY"
+      },
+      {
+        "provider": "DraftKings",
+        "structure": "Four separate credits",
+        "states": "AR AZ CO DC IA IL IN KS KY LA MA MD MI MO NC NJ NY OH PA TN VA VT WV WY"
+      },
+      {
+        "provider": "bet365",
+        "structure": "One credit regardless of result",
+        "states": "AZ CO IA IN KS KY LA MD MI MO NC NJ OH PA VA"
+      },
+      {
+        "provider": "FanDuel",
+        "structure": "Four separate credits",
+        "states": "AR AZ CO CT DC IA IL IN KS KY LA MA MD MI MO NC NJ NY OH PA TN VA VT WV WY"
+      },
+      {
+        "provider": "bet365",
+        "structure": "Single credit at the lower regional level",
+        "states": "IL TN WV"
+      },
+      {
+        "provider": "Borgata",
+        "structure": "Immediate credit after qualification",
+        "states": "NJ"
+      },
+      {
+        "provider": "Desert Diamond",
+        "structure": "Fixed credit",
+        "states": "AZ"
+      },
+      {
+        "provider": "betPARX",
+        "structure": "Choice of one credit",
+        "states": "MI"
+      },
+      {
+        "provider": "Bally",
+        "structure": "Fixed credit after qualification",
+        "states": "AZ CO IA IN MA MD NJ NY OH TN VA"
+      },
+      {
+        "provider": "BetMGM",
+        "structure": "Refund on the first loss",
+        "states": "AZ CO DC IA IL IN KS KY LA MA MD NC OH TN VA WY"
+      },
+      {
+        "provider": "theScore",
+        "structure": "Refund after a loss",
+        "states": "AZ CO IA IL IN KS KY LA MA MD MO NC OH TN VA"
+      },
+      {
+        "provider": "Eagle Casino & Sports",
+        "structure": "Series of ten refunds",
+        "states": "MI"
+      },
+      {
+        "provider": "BetRivers",
+        "structure": "Single refund at the highest of three regional caps",
+        "states": "IL IN LA MD MI PA VA"
+      },
+      {
+        "provider": "Hard Rock",
+        "structure": "Ten conditional refunds",
+        "states": "AZ CO FL IL IN MI NJ OH TN VA"
+      },
+      {
+        "provider": "Caesars",
+        "structure": "Increase on ten results",
+        "states": "AZ CO DC IA IL IN KS KY LA MA MD ME MI MO NC NJ NY OH PA TN VA WV WY"
+      },
+      {
+        "provider": "Fanatics",
+        "structure": "Ten single-use increases",
+        "states": "NY"
+      },
+      {
+        "provider": "Caesars",
+        "structure": "Conditional credit with a cap",
+        "states": "AZ CO DC IA IL IN KS KY LA MA MD ME MI MO NC NJ NY OH PA TN VA WV WY"
+      },
+      {
+        "provider": "BetRivers",
+        "structure": "Single refund at the middle regional cap",
+        "states": "CO NJ"
+      },
+      {
+        "provider": "betPARX",
+        "structure": "Choice of a percentage increase",
+        "states": "MI"
+      },
+      {
+        "provider": "BetRivers",
+        "structure": "Single refund at the lowest regional cap",
+        "states": "AZ IA NY OH WV"
+      },
+      {
+        "provider": "BetMGM",
+        "structure": "Six credits after a qualifying win",
+        "states": "MI"
+      },
+      {
+        "provider": "theScore",
+        "structure": "Five credits after a qualifying win",
+        "states": "MI"
+      }
+    ]
+  },
+  "/promo-codes/michigan/": {
+    "title": "Michigan welcome offer and code history",
+    "lead": "The Michigan directory recorded which sources mentioned a code, when credits expired and whether a qualifying result was required. These historical terms do not establish a current code or offer.",
+    "body": "The November review listed 13 online operators. A missing code in the sources means the reviewer could not document one. The original comparison valued a 1,000 Fanatics match at 667.01 under its assumptions, before considering unused pieces.",
+    "source_date": "2026-11-06"
+  },
+  "/promo-codes/new-jersey/": {
+    "title": "New Jersey welcome offer and code history",
+    "lead": "The New Jersey directory distinguished credits issued after qualification from refunds triggered by a loss. This record describes the offers reviewed in November 2026. It supplies no current sign-up codes.",
+    "body": "For example, Borgata recorded a 100 credit after a 20 qualifying amount. Bally listed 50 after 10. The BetRivers refund was capped at 250 in New Jersey, compared with 500 in Michigan. Applying the Michigan cap would double the New Jersey figure.",
+    "source_date": "2026-11-04"
+  },
+  "/responsible-gambling/": {
+    "title": "Help with problem gaming",
+    "lead": "If sports gaming or casino play is causing problems for you or someone close to you, the US helpline listed in the original guide is 1-800-MY-RESET (1-800-697-3738). The guide listed free, confidential support by phone or text around the clock.",
+    "body": "Look for time and deposit limits, a cooling-off period or account closure in responsible gaming settings. Ask your state gaming regulator about self-exclusion, how long it lasts and which accounts it covers. The site cannot set these limits for you.",
+    "source_date": "2026-11-02"
+  },
+  "/sportsbooks/ar/": {
+    "title": "Arkansas sports gaming directory",
+    "state": "Arkansas",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "dk",
+      "fd"
+    ],
+    "regulator": "Arkansas Racing Commission",
+    "count": 2,
+    "source_date": "2026-11-04",
+    "local": "The record dated the online launch to March 2022 and counted three licensed physical locations. Its notes distinguished the first tier of the state tax from higher tiers."
+  },
+  "/sportsbooks/az/": {
+    "title": "Arizona sports gaming directory",
+    "state": "Arizona",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "bet365",
+      "thescore",
+      "desert"
+    ],
+    "regulator": "Arizona Department of Gaming",
+    "count": 11,
+    "source_date": "2026-11-04",
+    "local": "The directory recorded a September 9, 2021 launch. Its source distinguished mobile and retail receipts. Desert Diamond appeared in the roster even though it had no outbound shortcut."
+  },
+  "/sportsbooks/co/": {
+    "title": "Colorado sports gaming directory",
+    "state": "Colorado",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "circa",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Colorado Limited Gaming Control Commission",
+    "count": 11,
+    "source_date": "2026-11-04",
+    "local": "The register dated the online launch to May 1, 2020. The Colorado notes cited Division of Gaming rules 1 CCR 207-2 for age and college sports restrictions."
+  },
+  "/sportsbooks/ct/": {
+    "title": "Connecticut sports gaming directory",
+    "state": "Connecticut",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "dk",
+      "fd",
+      "fanatics"
+    ],
+    "regulator": "Connecticut Department of Consumer Protection",
+    "count": 3,
+    "source_date": "2026-11-04",
+    "local": "The record dated the online launch to October 19, 2021. It attributed the three-provider structure to separate authorisations for the two tribal operators and the state lottery."
+  },
+  "/sportsbooks/dc/": {
+    "title": "Washington DC sports gaming directory",
+    "state": "Washington DC",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365"
+    ],
+    "regulator": "Office of Lottery and Gaming",
+    "count": 6,
+    "source_date": "2026-11-04",
+    "local": "The directory recorded May 28, 2020 as the start date. Its source separated district-wide licences from those tied to a particular location, with different revenue rules for each class."
+  },
+  "/sportsbooks/fl/": {
+    "title": "Florida sports gaming directory",
+    "state": "Florida",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "hardrock"
+    ],
+    "regulator": "Florida Gaming Control Commission",
+    "count": 1,
+    "source_date": "2026-11-04",
+    "local": "The directory dated the online launch to November 2023. It also identified the Seminole Tribal Gaming Commission as a regulator under the 2021 compact. The single provider was Hard Rock."
+  },
+  "/sportsbooks/ia/": {
+    "title": "Iowa sports gaming directory",
+    "state": "Iowa",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "circa",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Iowa Racing and Gaming Commission",
+    "count": 10,
+    "source_date": "2026-11-04",
+    "local": "The archived launch month was August 2019. The directory cited Iowa Code 99F.11 for the revenue rules and distinguished individual athletes at Iowa colleges from other college events."
+  },
+  "/sportsbooks/il/": {
+    "title": "Illinois sports gaming directory",
+    "state": "Illinois",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "circa",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Illinois Gaming Board",
+    "count": 10,
+    "source_date": "2026-11-04",
+    "local": "The listing recorded a June 18, 2020 launch. The source used a graduated charge on adjusted receipts and a separate charge per transaction, so the directory did not assign one flat rate."
+  },
+  "/sportsbooks/in/": {
+    "title": "Indiana sports gaming directory",
+    "state": "Indiana",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Indiana Gaming Commission",
+    "count": 10,
+    "source_date": "2026-11-04",
+    "local": "The Indiana Gaming Commission entry described its Voluntary Exclusion Program. It recorded one-year, five-year and lifetime periods and directed readers to the commission for the terms."
+  },
+  "/sportsbooks/": {
+    "title": "Sports gaming directory by state",
+    "lead": "The September 24, 2026 snapshot grouped online operators, in-person locations and states with no licensed operator recorded. It counted prediction exchanges separately.",
+    "body": "The online group covered 33 jurisdictions including Washington DC. Five shared one entry because each had a single operator. These are historical directory entries. Consult the state regulator for current information.",
+    "source_date": "2026-11-04"
+  },
+  "/sportsbooks/ks/": {
+    "title": "Kansas sports gaming directory",
+    "state": "Kansas",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Kansas Racing and Gaming Commission",
+    "count": 7,
+    "source_date": "2026-11-04",
+    "local": "The record distinguished the role of the Kansas Lottery as operator from the Racing and Gaming Commission’s certification and enforcement role. It cited regulations 112-201 through 112-204."
+  },
+  "/sportsbooks/ky/": {
+    "title": "Kentucky sports gaming directory",
+    "state": "Kentucky",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "circa",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "prime",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Kentucky Horse Racing and Gaming Corporation",
+    "count": 9,
+    "source_date": "2026-11-04",
+    "local": "The directory recorded September 28, 2023 as the mobile launch. It cited KRS 138.552 for the distinction between mobile and retail revenue and noted a 2026 change to the age rule."
+  },
+  "/sportsbooks/la/": {
+    "title": "Louisiana sports gaming directory",
+    "state": "Louisiana",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Louisiana Gaming Control Board",
+    "count": 8,
+    "source_date": "2026-11-04",
+    "local": "The local entry recorded a parish vote on November 3, 2020. Of 64 parishes, 55 voted in favour. A statewide provider count therefore did not establish coverage in every parish."
+  },
+  "/sportsbooks/ma/": {
+    "title": "Massachusetts sports gaming directory",
+    "state": "Massachusetts",
+    "operators": [
+      "bally",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "thescore"
+    ],
+    "regulator": "Massachusetts Gaming Commission",
+    "count": 7,
+    "source_date": "2026-11-04",
+    "local": "The record cited chapter 23N for the different treatment of online and physical locations. It documented restrictions on credit card funding and no separate exchange entries in this snapshot."
+  },
+  "/sportsbooks/md/": {
+    "title": "Maryland sports gaming directory",
+    "state": "Maryland",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "betparx",
+      "thescore"
+    ],
+    "regulator": "Maryland Lottery and Gaming Control Commission",
+    "count": 10,
+    "source_date": "2026-11-06",
+    "local": "The record dated the mobile launch to November 23, 2022. It noted a change on March 1, 2024 affecting individual college participants and a separate change to mobile revenue rules on July 1, 2025."
+  },
+  "/sportsbooks/me/": {
+    "title": "Maine sports gaming directory",
+    "state": "Maine",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "caesars",
+      "dk"
+    ],
+    "regulator": "Gambling Control Unit, Maine Department of Public Safety",
+    "count": 2,
+    "source_date": "2026-11-04",
+    "local": "The listing dated the mobile launch to November 2023 and named Caesars and DraftKings. It cited 8 MRS 1202(11) for restrictions on events involving a Maine college team."
+  },
+  "/sportsbooks/mi/": {
+    "title": "Michigan sports gaming directory",
+    "state": "Michigan",
+    "operators": [
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "eagle",
+      "fd",
+      "fanatics",
+      "firekeepers",
+      "fourwinds",
+      "hardrock",
+      "bet365",
+      "betparx",
+      "thescore"
+    ],
+    "regulator": "Michigan Gaming Control Board",
+    "count": 13,
+    "source_date": "2026-11-04",
+    "local": "The directory dated the online launch to January 22, 2021. It recorded commercial casino and tribal providers in the same list. The November review separately documented the terms it could find for each welcome offer."
+  },
+  "/sportsbooks/mo/": {
+    "title": "Missouri sports gaming directory",
+    "state": "Missouri",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "circa",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Missouri Gaming Commission",
+    "count": 8,
+    "source_date": "2026-11-04",
+    "local": "The listing dated the online launch to December 1, 2025. The Missouri notes distinguished individual athlete markets involving a local college from the result of the game as a whole."
+  },
+  "/sportsbooks/nc/": {
+    "title": "North Carolina sports gaming directory",
+    "state": "North Carolina",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "North Carolina State Lottery Commission",
+    "count": 7,
+    "source_date": "2026-11-04",
+    "local": "The record dated the online launch to March 11, 2024. Its count of state-licensed retail premises excluded tribal casinos outside the commission’s jurisdiction."
+  },
+  "/sportsbooks/nj/": {
+    "title": "New Jersey sports gaming directory",
+    "state": "New Jersey",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "betrivers",
+      "borgata",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "prime",
+      "bet365",
+      "betparx",
+      "thescore"
+    ],
+    "regulator": "New Jersey Division of Gaming Enforcement",
+    "count": 13,
+    "source_date": "2026-11-04",
+    "local": "The entry cited P.L. 2025 c.66 for the July 1, 2025 change to a 19.75% online revenue rate. It also recorded one-year, five-year and lifetime self-exclusion options through the Division of Gaming Enforcement."
+  },
+  "/sportsbooks/no-legal-sportsbook/": {
+    "title": "States without a licensed sports operator in the directory",
+    "lead": "The September 24, 2026 directory grouped eleven states with no state-licensed operator listed. They were Alaska, Alabama, California, Georgia, Hawaii, Idaho, Minnesota, Oklahoma, South Carolina, Texas and Utah.",
+    "body": "The directory counted prediction exchanges separately because their regulatory status was disputed. An exchange entry did not establish that a state had licensed it. Check the state regulator for current information before relying on this historical classification.",
+    "source_date": "2026-11-04"
+  },
+  "/sportsbooks/nv/": {
+    "title": "Nevada sports gaming directory",
+    "state": "Nevada",
+    "operators": [
+      "circa",
+      "mgm",
+      "caesars"
+    ],
+    "regulator": "Nevada Gaming Control Board",
+    "count": 3,
+    "source_date": "2026-11-04",
+    "local": "The directory distinguished remote registration from the identity check required before use. It cited Nevada Gaming Commission regulations 5.225 and 22.140 and listed three providers, including Circa Sports."
+  },
+  "/sportsbooks/ny/": {
+    "title": "New York sports gaming directory",
+    "state": "New York",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "thescore"
+    ],
+    "regulator": "New York State Gaming Commission",
+    "count": 8,
+    "source_date": "2026-11-04",
+    "local": "The directory dated the mobile launch to January 8, 2022. Its college sports note applied to games involving New York college teams even when the event took place outside New York."
+  },
+  "/sportsbooks/oh/": {
+    "title": "Ohio sports gaming directory",
+    "state": "Ohio",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "prime",
+      "bet365",
+      "thescore",
+      "ember"
+    ],
+    "regulator": "Ohio Casino Control Commission",
+    "count": 12,
+    "source_date": "2026-11-04",
+    "local": "The directory recorded January 1, 2023 as the launch date. Its roster included Ember as a text entry alongside providers with their own shortcuts. It cited Ohio Revised Code 3775.01 for the regulator."
+  },
+  "/sportsbooks/one-book-states/": {
+    "title": "States with one online operator in the directory",
+    "lead": "The September 24, 2026 directory put Delaware, Montana, New Hampshire, Oregon and Rhode Island in a single-operator group. Each had one state-licensed online provider in that record.",
+    "body": "A single observation has no second source for a local comparison. The old directory counted prediction exchanges separately. Adding those entries to the count would answer a different question. This snapshot does not establish present availability.",
+    "source_date": "2026-11-04"
+  },
+  "/sportsbooks/pa/": {
+    "title": "Pennsylvania sports gaming directory",
+    "state": "Pennsylvania",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "betparx",
+      "thescore"
+    ],
+    "regulator": "Pennsylvania Gaming Control Board",
+    "count": 9,
+    "source_date": "2026-11-04",
+    "local": "The original entry separated the state share of gross revenue from the local share for grants. It also recorded the Gaming Control Board’s September 2025 estimate that more than 90% of activity was online."
+  },
+  "/sportsbooks/tn/": {
+    "title": "Tennessee sports gaming directory",
+    "state": "Tennessee",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Tennessee Sports Wagering Council",
+    "count": 9,
+    "source_date": "2026-11-04",
+    "local": "The directory dated the online launch to November 1, 2020. The state source used total volume as the tax base, which made a direct comparison with percentages of net revenue misleading."
+  },
+  "/sportsbooks/va/": {
+    "title": "Virginia sports gaming directory",
+    "state": "Virginia",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "bally",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "hardrock",
+      "bet365",
+      "thescore"
+    ],
+    "regulator": "Virginia Lottery",
+    "count": 10,
+    "source_date": "2026-11-04",
+    "local": "The register dated the mobile launch to January 21, 2021. The state note distinguished restrictions on games involving Virginia college teams from restrictions on individual college athletes."
+  },
+  "/sportsbooks/vt/": {
+    "title": "Vermont sports gaming directory",
+    "state": "Vermont",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "dk",
+      "fd",
+      "fanatics"
+    ],
+    "regulator": "Department of Liquor and Lottery",
+    "count": 3,
+    "source_date": "2026-11-04",
+    "local": "The entry dated the mobile launch to January 11, 2024. It recorded that the Department of Liquor and Lottery chose three providers under a framework allowing two to six."
+  },
+  "/sportsbooks/wv/": {
+    "title": "West Virginia sports gaming directory",
+    "state": "West Virginia",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "mgm",
+      "betrivers",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics",
+      "bet365",
+      "thescore",
+      "ember"
+    ],
+    "regulator": "West Virginia Lottery Commission",
+    "count": 9,
+    "source_date": "2026-11-04",
+    "local": "The listing recorded the first in-person transaction at Charles Town Races on August 30, 2018. The online launch followed in August 2019. The online roster included Ember."
+  },
+  "/sportsbooks/wy/": {
+    "title": "Wyoming sports gaming directory",
+    "state": "Wyoming",
+    "operators": [
+      "kalshi",
+      "polymarket_us",
+      "mgm",
+      "caesars",
+      "dk",
+      "fd",
+      "fanatics"
+    ],
+    "regulator": "Wyoming Gaming Commission",
+    "count": 5,
+    "source_date": "2026-11-04",
+    "local": "The register recorded September 1, 2021 as the online launch. It described a mobile-only system and identified county programmes as recipients of the first portion of annual state receipts."
+  },
+  "/terms/": {
+    "title": "Terms for the earlier Mac app",
+    "lead": "The original terms described a personal analysis tool for adults aged 21 or older where permitted. It calculated figures from supplied assumptions. It could not hold funds, access provider accounts or act for a user.",
+    "body": "The licence allowed use on Macs controlled by the user. It prohibited redistribution, resale and running the app as a service for others. The software was supplied as is without warranty. This summary describes the historical version only. It does not grant rights to a new release.",
+    "source_date": "2026-10-13"
+  },
+  "/vs/avo-alternative/": {
+    "title": "AVO alternatives and delayed data",
+    "lead": "The November 2026 comparison recorded a ten-second delay on the free AVO screen. For fast-changing values, the cost of delay depends on how often the original value survives those ten seconds.",
+    "body": "Compare source times with a second feed and record the share unchanged after ten seconds. The earlier Mac tool estimated survival. The current browser checker analyses completed games and does not supply a live feed.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/betburger-alternative/": {
+    "title": "BetBurger alternatives and fill rates",
+    "lead": "The original survey described BetBurger as a scanner covering more than 600 providers. Coverage measures the size of a search. It cannot tell you how many results were still available when checked.",
+    "body": "The old Mac comparison paired the displayed difference with a fill probability. To compare tools, log every alert and both confirmations. Divide pairs confirmed at the original values by all alerts, including those with just one confirmation.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/betstamp-pro-alternative/": {
+    "title": "Betstamp PRO alternatives and quote age",
+    "lead": "The November 2026 survey listed more than 200 operators on Betstamp PRO. The reviewers could not find a published measure of how often a displayed number was still available.",
+    "body": "The earlier Mac tool estimated survival from a timestamp. To compare screens, use the same event and distinguish source time from screen refresh time. Report the fraction unchanged after a fixed interval alongside the coverage count.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/betstamp-pro-vs-oddsjam/": {
+    "title": "Betstamp PRO and OddsJam compared",
+    "lead": "The original comparison described Betstamp PRO as a multi-provider screen and OddsJam as a service with pregame suggestions and automatic live refresh. One workflow begins with an event, the other with an alert.",
+    "body": "The survey recorded more than 200 providers for the screen and more than 109 for the alert service. Those counts covered different plans. Compare the events included, the timestamp attached to each change and any separate live-data requirement.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/crazy-ninja-odds-alternative/": {
+    "title": "Crazy Ninja alternatives for margin removal",
+    "lead": "The archived Crazy Ninja comparison covered a margin removal API and a balancing calculator. Its central question was whether a result remained stable when you changed the probability method.",
+    "body": "At −145 and +125, proportional scaling gave 57.11% for the first outcome and the power method gave 57.50%. The earlier Mac tool reported both endpoints. Use the margin calculator to reproduce the comparison and inspect the difference.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/": {
+    "title": "Sports analysis tools compared",
+    "lead": "The original comparison covered nine services. The articles preserve the November 2026 survey and the questions it raised about timestamps, data coverage, account access and uncertainty.",
+    "body": "Match the comparison to the task. A fast screen can lack a record export. A detailed tracker may have no live feed. Check each service directly for changes since the survey.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/oddsjam-alternative/": {
+    "title": "OddsJam alternatives and source timestamps",
+    "lead": "The November survey described OddsJam as a pregame alert service with automatic live refresh. The earlier Mac analysis tool instead dated each quote and estimated the chance that it was still available.",
+    "body": "Refresh frequency alone cannot measure source delay. A screen refreshed one second ago may be showing an observation several seconds older. Compare tools using the same event and record both the source and display times.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/oddsjam-vs-unabated/": {
+    "title": "OddsJam and Unabated compared",
+    "lead": "The historical survey described OddsJam as an alert service and Unabated as a reference built around the Unabated Line. A list of changes and a composite estimate answer different questions.",
+    "body": "For alerts, count how many observations survive a fixed delay. For a reference, check which sources contribute and how a missing source changes the estimate. Save the same set of events for both tests so differences in coverage stay visible.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/pikkit-alternative/": {
+    "title": "Pikkit alternatives for keeping a local log",
+    "lead": "The original comparison listed automatic syncing from more than 30 sources for Pikkit. The earlier Mac tool used a local record and did not request provider passwords.",
+    "body": "With manual entry, keep a unique reference and compare the log with your source after settlement. Check for duplicates, missing rows and possible returns copied as actual results. Automatic syncing saves entry time but still needs reconciliation.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/rebelbetting-alternative/": {
+    "title": "RebelBetting alternatives and alert survival",
+    "lead": "The archived survey described RebelBetting as a pregame scanner covering about 100 providers. The reviewer could not find a published rate for pairs still available after an alert.",
+    "body": "The earlier Mac tool reported an estimated survival probability. Compare that estimate with later confirmations by grouping alerts by age and measuring the share with both sides unchanged. Count partially confirmed pairs separately.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/rebelbetting-vs-betburger/": {
+    "title": "RebelBetting and BetBurger compared",
+    "lead": "In November 2026 the directory described RebelBetting as a pregame scanner across about 100 providers. BetBurger covered more than 600 and separated pregame and live plans.",
+    "body": "A broader list can contain many providers outside one region. Count the intersection with the events and sources you can actually observe. Then compare simultaneous confirmations over the same time window. The original survey did not establish a fill rate for either tool.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/smartstake-alternative/": {
+    "title": "SmartStake alternatives for evaluating a record",
+    "lead": "The SmartStake comparison covered a scanner and a tracker in one plan. The earlier Mac analysis tool also reported uncertainty around the average return.",
+    "body": "For example, a 5.91% result from 220 observations came with an interval from −7.0% to 18.9%. It included zero. Check whether a tracker exports the underlying rows so you can recompute the range after grouping related entries.",
+    "source_date": "2026-11-04"
+  },
+  "/vs/unabated-alternative/": {
+    "title": "Unabated alternatives for comparing estimates",
+    "lead": "The original review described the Unabated Line as a single reference. The Mac comparison kept a range across four methods so the reader could see how much the calculation depended on the method.",
+    "body": "For the same −145 and +125 inputs, the estimates ranged from 57.11% to 57.50%. Compare that range with the change from replacing one source. Agreement among methods can still miss a problem shared by all the inputs.",
+    "source_date": "2026-11-04"
+  },
+  "/what-your-record-proves/": {
+    "title": "What a results record can prove",
+    "lead": "A positive average can coexist with a losing season. In the example, 500 independent even-money results with a true mean of 2% produced a rough range from −7% to +11%.",
+    "body": "For unit outcomes of plus or minus one, the standard error near an even split is about one divided by the square root of 500, or 4.47 percentage points. Two standard errors reach about nine points on either side. Correlation widens the uncertainty.",
+    "source_date": "2026-11-04"
+  }
+}

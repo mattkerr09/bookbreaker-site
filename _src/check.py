@@ -5,7 +5,7 @@ Why each check exists:
   prices, tips or prizes, or link to sportsbooks. The banned words cover betting terms such as odds, picks, bets,
   edge, +EV and arbitrage. The domain name is the one allowed use of ".bet".
 - LINKS: every internal link must resolve to a built file. Only analytics and cited data sources may link out. Links to sportsbooks fail.
-- LEFTOVERS: only exact registered redirect stubs may occupy the old routes.
+- LEFTOVERS: only exact registered articles, scripts and redirect stubs may occupy the old routes.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import archive
 import build
 import old_urls
 import og
@@ -154,6 +155,35 @@ def floor_issues(published: dict[str, str]) -> list[str]:
     return fails
 
 
+# 272aa076: these strings are required in the original URL fields. Keep
+# scanning the text, including any occurrences outside registered fields.
+ROUTE_FIELDS = re.compile(
+    r'(?P<prefix>href="|content="(?:0; url=)?|"mainEntityOfPage": "|<loc>)'
+    r'(?P<url>(?:https://bookbreaker\.bet)?/[a-z0-9_/-]+(?:#[a-z0-9_-]+)?)(?="|</loc>)')
+REGISTERED = set(archive.ARTICLES) | set(REDIRECTS.values())
+# Like Drew Lock, these are exact proper names, confined to their own records.
+NAMES_BY_FILE = {
+    "sportsbooks/me/index.html": "Gambling Control Unit, Maine Department of Public Safety",
+    "sportsbooks/tn/index.html": "Tennessee Sports Wagering Council",
+    "sportsbooks/index.html": "<h3>Underdog Sports</h3>",
+    "go/underdog/index.html": ">Underdog Sports directory entry</a>",
+}
+
+
+def scan_archive_fields(rel, text):
+    def replace(match):
+        path = match['url'].removeprefix(old_urls.ORIGIN)
+        return match['prefix'] if path in REGISTERED else match[0]
+
+    if rel in NAMES_BY_FILE:
+        text = text.replace(NAMES_BY_FILE[rel], '')
+    # Fragment identifiers are inherited from the shortcut filenames.
+    if rel == 'sportsbooks/index.html':
+        for key in archive.OPERATORS:
+            text = text.replace(f'id="operator-{key}"', '')
+    return ROUTE_FIELDS.sub(replace, text)
+
+
 def main() -> int:
     fails: list[str] = []
     hosts = allowed_hosts()
@@ -162,7 +192,9 @@ def main() -> int:
     # Indexable content keeps every head and footer rule. A redirect must
     # match the entire minimal template as well as the word and link rules.
     redirects = {rel: old_urls.moved_page(target) for rel, target in REDIRECTS.items()} if OWN_HOST == old_urls.HOST else {}
-    fails.extend(old_urls.tree_issues(SITE, redirects))
+    recovered = build.recovered_files() if redirects else {}
+    fails.extend(old_urls.tree_issues(SITE, recovered))
+    paths.extend(rel for rel in recovered if rel not in redirects)
     for rel in [*paths, *redirects]:
         p = SITE / rel
         if not p.exists():
@@ -172,12 +204,16 @@ def main() -> int:
         if rel not in redirects:
             published[rel] = text
         visible = text.replace(PLAUSIBLE_OPTIONS, "\n\n", 1) if rel == "home.js" else text
+        if rel in recovered or (recovered and rel == 'sitemap.xml'):
+            visible = scan_archive_fields(rel, visible)
         visible = RECORDED_NAMES.sub("", DOMAIN.sub("", re.sub(r"<script[^>]*src=\"[^\"]*\"", "", visible)))
         for m in BANNED.finditer(visible):
             line = visible.count("\n", 0, m.start()) + 1
             fails.append(f"{rel}:{line}: banned word {m.group(0)!r}")
         if rel.endswith(".html"):
             for href in re.findall(r'href="([^"]+)"', text):
+                if rel == 'responsible-gambling/index.html' and href in ('tel:+18006973738', 'sms:+18006973738'):
+                    continue
                 if href.startswith(("mailto:", "#")):
                     continue
                 if href.startswith("/"):
@@ -197,7 +233,7 @@ def main() -> int:
             if text.count(build.COMPANY_URL) != text.count(f'"url": "{build.COMPANY_URL}"'):
                 fails.append(f"{rel}: unexpected company link")
     fails.extend(floor_issues(published))
-    roots = {rel.split('/')[0] for rel in redirects}
+    roots = {rel.split('/')[0] for rel in recovered}
     for name in LEFTOVERS:
         if name in roots:
             continue  # tree_issues checked every entry, including non-HTML files.
