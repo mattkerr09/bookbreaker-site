@@ -49,6 +49,8 @@ class PageHead(HTMLParser):
         self.refresh = []
         self.links = []
         self.main_text = []
+        self.sections = []
+        self.in_prose = False
         self.in_head = False
         self.in_main = False
         self.has_base = False
@@ -69,8 +71,14 @@ class PageHead(HTMLParser):
                 self.refresh.append(attrs.get("content", ""))
         if self.in_main and tag == "a":
             self.links.append(attrs.get("href"))
+        if self.in_main and tag in ("h2", "p"):
+            if tag == "h2":
+                self.sections.append([])
+            self.in_prose = "hidden" not in attrs and attrs.get("aria-hidden") != "true"
 
     def handle_endtag(self, tag):
+        if tag in ("h2", "p"):
+            self.in_prose = False
         if tag == "head":
             self.in_head = False
         if tag == "main":
@@ -79,6 +87,8 @@ class PageHead(HTMLParser):
     def handle_data(self, data):
         if self.in_main:
             self.main_text.append(data)
+            if self.in_prose and self.sections:
+                self.sections[-1].append(data)
 
 
 def sitemap_dates():
@@ -112,6 +122,42 @@ def historical_target(file, original):
         return "/sportsbooks/#operator-" + file.split("/")[1]
     refresh, = head.refresh
     return refresh.split("url=")[1]
+
+
+# The two refreshes in 272aa076 share a target. Check each answer separately
+# against d7603595's full guides, and the fee row against 272aa076:70-78.
+GUIDE_ANSWERS = {
+    "/guides/how-many-bets-are-you-actually-making/": (
+        "How many independent observations do twelve entries represent?",
+        "n / (1 + (n − 1) × r)", "45% correlation, 12 / 5.95 gives about 2.02 independent observations",
+        "15% correlation, 12 / 2.65 gives about 4.53",
+    ),
+    "/guides/how-much-of-your-bankroll-should-be-live/": (
+        "One entry and total outstanding exposure",
+        "single entry", "Total outstanding exposure is the sum committed across all open entries",
+        "17 October 2026", "balance of 20,000", "5% cap on one entry was 1,000.00",
+        "5,000 at once", "25% threshold for total exposure", "eleven correlated entries",
+        "next entry from 1,000.00 to 409.96",
+    ),
+    "/guides/kalshi-vs-polymarket-arbitrage-after-fees/": (
+        "What the record shows",
+        "47 cents on Kalshi", "50 cents on Polymarket US", "100 pairs", "$3.00 gap",
+        "Kalshi charged $1.75", "Polymarket US charged $1.74", "$3.49 in fees left a $0.49 loss",
+    ),
+}
+
+
+def has_answer(path, page):
+    if path not in GUIDE_ANSWERS:
+        return True
+    heading, *details = GUIDE_ANSWERS[path]
+    for section in page.sections:
+        text = " ".join(" ".join(section).split())
+        # A 25% threshold must never satisfy the separate 5% cap.
+        if text.startswith(heading + " ") and all(
+                re.search(r"(?<!\w)" + re.escape(detail) + r"(?!\w)", text) for detail in details):
+            return True
+    return False
 
 
 def check_moves(files, dates):
@@ -149,6 +195,9 @@ def check_moves(files, dates):
                         item in source for item in ('tel:+18006973738', 'sms:+18006973738', 'self-exclusion')))):
                 problems.append(f"{path} needs its own dated, indexable article")
                 continue
+            if not has_answer(path, head):
+                problems.append(f"{path} needs its original worked example under {GUIDE_ANSWERS[path][0]}")
+                continue
             checked += 1
             continue
         if path.rstrip("/") in listed_paths:
@@ -180,6 +229,9 @@ def check_moves(files, dates):
             continue
         if target_head.canonicals != [ORIGIN + canonical] or target_head.refresh or "noindex" in final.lower():
             problems.append(f"{path} points to {target}, which is not a final canonical page")
+            continue
+        if not has_answer(path, target_head):
+            problems.append(f"{path} needs its answer at {target} under {GUIDE_ANSWERS[path][0]}")
             continue
         checked += 1
     if absent:

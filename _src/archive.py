@@ -157,6 +157,10 @@ def article(path, item):
         lead = item['lead']
         heading = 'Worked example' if 'calculation' in item else 'What the record shows'
         details = f'<h2>{heading}</h2><p>{escape(item["body"])}</p>'
+        for section in item.get('sections', []):
+            details += f'\n<h2>{escape(section["heading"])}</h2><p>{escape(section["body"])}</p>'
+            if 'link' in section:
+                details += f'<p>{link(section["link"])}</p>'
     if path == HELP:
         details = ('<p><a href="tel:+18006973738">Call 1-800-MY-RESET</a> or '
                    '<a href="sms:+18006973738">text 1-800-697-3738</a>.</p>'

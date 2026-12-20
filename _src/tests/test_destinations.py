@@ -1,15 +1,22 @@
 """Astra 1188. Derive intent from the pre-pivot pages, independently of the TSV."""
 import csv
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import re
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 SITE = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(SITE / '_build'), str(SITE / '_src')]
 import check_old_urls_1220 as recovery
 import old_urls
+
+COUNT = '/guides/how-many-bets-are-you-actually-making/'
+LIVE = '/guides/how-much-of-your-bankroll-should-be-live/'
+FEES = '/guides/kalshi-vs-polymarket-arbitrage-after-fees/'
 
 
 class DestinationTests(unittest.TestCase):
@@ -58,6 +65,76 @@ class DestinationTests(unittest.TestCase):
         source = (SITE / 'responsible-gambling/index.html').read_text()
         for detail in ('tel:+18006973738', 'sms:+18006973738', '1-800-MY-RESET', 'self-exclusion'):
             self.assertIn(detail, source)
+
+    def destination(self, path):
+        head = recovery.PageHead(recovery.public_file(path).read_text())
+        if head.refresh:
+            target, = head.links
+            return recovery.public_file(target)
+        return recovery.public_file(path)
+
+    def test_twelve_observations_at_destination(self):
+        # d7603595:guides/how-many-bets-are-you-actually-making/index.html:55-68
+        page = recovery.PageHead(self.destination(COUNT).read_text())
+        text = ' '.join(page.main_text)
+        self.assertIn('n / (1 + (n − 1) × r)', text)
+        for r in (0.15, 0.45):
+            self.assertIn(f'{r:.0%}', text)
+            self.assertIn(f'{12 / (1 + 11 * r):.2f}', text)
+        self.assertIn('/calculators/effective-bets/', page.links)
+
+    def test_historical_exposure_at_destination(self):
+        # d7603595:guides/how-much-of-your-bankroll-should-be-live/index.html:55-71
+        text = ' '.join(recovery.PageHead(self.destination(LIVE).read_text()).main_text)
+        for detail in ('single entry', 'total outstanding exposure', '17 October 2026',
+                       '20,000', '5%', '1,000.00', '25%', '5,000', 'eleven correlated', '409.96'):
+            self.assertIn(detail, text)
+
+    def test_original_pair_after_both_fees(self):
+        # 272aa076:guides/kalshi-vs-polymarket-arbitrage-after-fees/index.html:70-78
+        text = ' '.join(recovery.PageHead(self.destination(FEES).read_text()).main_text)
+        gap = 100 * (100 - 47 - 50)
+        self.assertIn('47 cents on Kalshi', text)
+        self.assertIn('50 cents on Polymarket US', text)
+        for detail in ('100 pairs', f'${gap / 100:.2f}', '$1.75', '$1.74',
+                       f'${(175 + 174 - gap) / 100:.2f} loss'):
+            self.assertIn(detail, text)
+        self.assertNotIn('48.73', text)
+
+    def check_substitutions(self, replacements):
+        read = Path.read_text
+
+        def substitute(page, *args, **kwargs):
+            if page in replacements:
+                return replacements[page]
+            return read(page, *args, **kwargs)
+
+        with patch.object(Path, 'read_text', substitute), redirect_stdout(StringIO()):
+            return recovery.check_moves(recovery.deleted_pages(), recovery.sitemap_dates())
+
+    def test_recovery_rejects_pre_fix_answers_even_with_valid_routes(self):
+        # Replay Astra 1244 against the checker, independent of the generator.
+        before = {}
+        for page in {self.destination(path) for path in (COUNT, LIVE, FEES)}:
+            before[page] = subprocess.check_output(
+                ['git', 'show', '11fedf59:' + str(page.relative_to(SITE))], cwd=SITE, text=True)
+        problems = self.check_substitutions(before)
+        for path in (COUNT, LIVE, FEES):
+            with self.subTest(path=path):
+                self.assertTrue(any(path in error for error in problems), problems)
+
+    def test_recovery_detects_individual_answer_changes(self):
+        for path, detail, wrong in ((COUNT, '2.02', '12.02'), (LIVE, '409.96', '490.96'),
+                                    (LIVE, '5% cap', '25% cap'),
+                                    (FEES, '$1.74', '$1.73'), (FEES, '$0.49 loss', '$0.49 gain')):
+            with self.subTest(path=path, detail=detail):
+                page = self.destination(path)
+                source = page.read_text()
+                changed = source.replace(detail, wrong, 1)
+                self.assertNotEqual(source, changed)
+                problems = self.check_substitutions({page: changed})
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(path, problems[0])
 
     def test_nj_directory(self):
         text = ' '.join(recovery.PageHead((SITE / 'sportsbooks/nj/index.html').read_text()).main_text)

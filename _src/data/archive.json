@@ -437,8 +437,8 @@
   },
   "/guides/kalshi-vs-polymarket-arbitrage-after-fees/": {
     "title": "Kalshi and Polymarket US fees in a paired example",
-    "lead": "Two opposite contracts can cost less than one unit together and still cost more than one after fees. The historical comparison used 100 contracts and calculated each fee separately.",
-    "body": "At 47 cents, the example recorded 1.75 units in fees on Kalshi and 1.73 on Polymarket US. The corresponding unit costs were 48.75 and 48.73 cents. The baseball series sometimes had a different rate. Check that settlement rules match before interpreting a comparison. These are historical calculations.",
+    "lead": "In the November 2026 example, two contracts on opposite outcomes cost 97 cents together. Fees turned the apparent 3-cent gain into a loss.",
+    "body": "A contract on team A cost 47 cents on Kalshi and one on team B cost 50 cents on Polymarket US. For 100 pairs, the contracts cost $97 against a $100 return, leaving a $3.00 gap. Kalshi charged $1.75 and Polymarket US charged $1.74 in the example. The $3.49 in fees left a $0.49 loss. This calculation assumed both orders filled and the venues settled the game the same way. Some baseball games had a different fee rate.",
     "source_date": "2026-11-04"
   },
   "/guides/nfl-key-numbers/": {
@@ -499,6 +499,17 @@
     "title": "Managing a finite balance",
     "lead": "A fixed percentage shrinks the amount exposed as a balance falls. A fixed amount takes a larger fraction after each loss. Separate outstanding commitments from the balance still available.",
     "body": "The original example used a full Kelly fraction of 8.33%. A quarter of that is about 2.08%. Applying the fraction independently to several events can understate their combined exposure, especially when they depend on one result. The calculation is sensitive to errors in the assumed probability.",
+    "sections": [
+      {
+        "heading": "One entry and total outstanding exposure",
+        "body": "A cap on a single entry can still leave much of the balance tied up. Total outstanding exposure is the sum committed across all open entries. The 17 October 2026 guide used a balance of 20,000. Its 5% cap on one entry was 1,000.00. Five entries of that size tied up 5,000 at once, reaching the guide’s 25% threshold for total exposure. With eleven correlated entries already open, the example reduced the cap for the next entry from 1,000.00 to 409.96."
+      },
+      {
+        "heading": "How many independent observations do twelve entries represent?",
+        "body": "Twelve entries can share the same source of uncertainty, such as an injury in one game. For n equally weighted observations with average pairwise correlation r, the effective count is n / (1 + (n − 1) × r). At 45% correlation, 12 / 5.95 gives about 2.02 independent observations. At 15% correlation, 12 / 2.65 gives about 4.53. At zero correlation, all twelve count.",
+        "link": "/calculators/effective-bets/"
+      }
+    ],
     "source_date": "2026-11-04"
   },
   "/guides/when-do-bonus-bets-expire/": {
