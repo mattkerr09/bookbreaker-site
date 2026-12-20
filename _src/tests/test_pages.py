@@ -27,7 +27,7 @@ import build
 from alternatives import ALTERNATIVE_PATHS
 from build import ADDED_PATHS, ORIGIN, PLAYER_SEARCH_PAGES, SEARCH_PAGES, SEARCH_UPDATED
 from check import published_paths
-from pages import DATA_PAGES, DATA_PATHS, NFL_INDEX, PLAYER_INDEX, PLAYER_PATHS, PLAYER_RUNS, SEARCH_PATHS
+from pages import REDIRECTS, DATA_PAGES, DATA_PATHS, NFL_INDEX, PLAYER_INDEX, PLAYER_PATHS, PLAYER_RUNS, SEARCH_PATHS
 from player_data import PLAYER_2026_READ
 from stats import NFL_READ, NFL_READ_2026, NFL_SOURCE, example, held_up, season_scores, wilson
 from page_rules import Document, article_issues, clean, jaccard, registry_issues, shingles, words
@@ -107,7 +107,10 @@ class BuildAndPageTests(unittest.TestCase):
         actual = {str(p.relative_to(SITE)) for p in SITE.rglob('*.html')
                   if not any(part.startswith('.') for part in p.relative_to(SITE).parts)
                   and p.relative_to(SITE).parts[0] != '_src'}
-        self.assertEqual(actual, core | data)
+        # 5342e721 deleted these routes. Keep them disjoint from content pages.
+        self.assertEqual(len(REDIRECTS), 174)
+        self.assertFalse(set(REDIRECTS) & (core | data))
+        self.assertEqual(actual, core | data | set(REDIRECTS))
         sitemap = ET.fromstring(read('sitemap.xml'))
         ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
         entries = {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in sitemap}
@@ -115,7 +118,11 @@ class BuildAndPageTests(unittest.TestCase):
                                              '/nfl-team-points-checker/')} | {
             f'{ORIGIN}/{p["slug"]}/' for p in build.ARTICLE_PAGES}
         self.assertEqual(set(entries), expected_urls)
-        self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in PLAYER_SEARCH_PAGES}, {SEARCH_UPDATED})
+        # b5c90469 added three dated worked counts on December 20.
+        examples = {'ashton-jeanty', 'jahmyr-gibbs', 'patrick-mahomes'}
+        for page in PLAYER_SEARCH_PAGES:
+            day = '2026-12-20' if page['slug'].split('/')[-1] in examples else SEARCH_UPDATED
+            self.assertEqual(entries[f'{ORIGIN}/{page["slug"]}/'], day)
         self.assertEqual(entries[f'{ORIGIN}/{PLAYER_RUNS["slug"]}/'], PLAYER_2026_READ)
         self.assertEqual({entries[f'{ORIGIN}/{p["slug"]}/'] for p in DATA_PAGES}, {NFL_READ_2026})
         self.assertEqual(entries[f'{ORIGIN}/streak-checker/'], PLAYER_2026_READ)
@@ -136,7 +143,9 @@ class BuildAndPageTests(unittest.TestCase):
         for page in SEARCH_PAGES:
             self.assertIn(f'{ORIGIN}/{page["slug"]}/', llms)
             self.assertIn(page['note'], llms)
-        self.assertFalse((SITE / 'guides').exists())
+        # The only guide files now allowed are the exact retired URLs.
+        self.assertEqual({str(p.relative_to(SITE)) for p in (SITE / 'guides').rglob('*') if p.is_file()},
+                         {path for path in REDIRECTS if path.startswith('guides/')})
 
     def test_llms_urls_have_built_files(self):
         urls = re.findall(r'\]\(([^)\s]+)\)|((?:https?://|//)[^\s<>()\]]+)', read('llms.txt'))
@@ -194,7 +203,9 @@ class BuildAndPageTests(unittest.TestCase):
             doc = Document(source).root
             self.assertEqual(len(doc.all('header')), 1, path)
             self.assertEqual(len(doc.all('footer')), 1, path)
-            self.assertEqual(source.count('href="https://kerrandcompanyholdings.com/"'), 1, path)
+            # December 20 cross-site link restriction retains the maker credit as text.
+            self.assertNotIn('href="https://kerrandcompanyholdings.com/"', source, path)
+            self.assertEqual(source.count('<p>Made by Kerr &amp; Company</p>'), 1, path)
             footer = doc.all('footer')[0]
             lists = [n for n in footer.all('ul') if n.attrs.get('aria-label') == 'Guides']
             self.assertEqual(len(lists), 1, path)
@@ -265,12 +276,12 @@ class BuildAndPageTests(unittest.TestCase):
             (site / '_src/data/facts.json').write_text(json.dumps(list(FACTS.values())))
             # This tiny fixture exercises the link rule. Full site fixtures exercise the technical checks.
             with patch.object(check, 'SITE', site), patch.object(check, 'published_paths', return_value=['index.html']), \
-                    patch.object(check, 'floor_issues', return_value=[]):
+                    patch.object(check, 'REDIRECTS', {}), patch.object(check, 'floor_issues', return_value=[]):
                 self.assertFalse({'apps.apple.com', 'www.propsmadness.com', 'www.dimers.com'} & check.allowed_hosts())
                 for url, status in [('https://apps.apple.com/us/app/id1635246793', 1),
                                     ('https://github.com/nflverse/nflverse-data', 0),
                                     ('https://creativecommons.org/licenses/by/4.0/', 0),
-                                    ('https://unlisted.example/page', 1)]:
+                                    ('https://unlisted.example/page', 1), (build.COMPANY_URL, 1)]:
                     (site / 'index.html').write_text(f'<a href="{url}">Source</a>')
                     with redirect_stdout(io.StringIO()) as output:
                         self.assertEqual(check.main(), status)
@@ -415,7 +426,7 @@ class BuildAndPageTests(unittest.TestCase):
 
     def test_build_is_repeatable_and_does_not_write_forbidden_files(self):
         paths = ['CNAME', '1d72346274f3ba1a3957eb72beea0f75.txt', '046f838bd0f838e0697cabb6abc8d87d.txt',
-                 'og.png', 'icon-192.png', *PUBLISHED]
+                 'og.png', 'icon-192.png', *PUBLISHED, *REDIRECTS]
         before = {path: hashlib.sha256((SITE / path).read_bytes()).hexdigest() for path in paths}
         result = subprocess.run([sys.executable, str(SOURCE / 'build.py')], cwd=SITE, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)

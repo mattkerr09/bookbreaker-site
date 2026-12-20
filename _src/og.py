@@ -1,9 +1,9 @@
 """Draw the social card from the site's local palette and type."""
+from __future__ import annotations
+
 import io
 import re
 from pathlib import Path
-
-from PIL import Image, ImageDraw, ImageFont
 
 from stats import wilson
 
@@ -20,6 +20,7 @@ def palette(css: Path) -> dict[str, str]:
 
 
 def font(size: int, weight: int) -> ImageFont.FreeTypeFont:
+    from PIL import ImageFont
     try:
         face = ImageFont.truetype(str(FONT), size)
     except OSError:
@@ -38,6 +39,7 @@ def save_png(image: Image.Image, path: Path) -> None:
 
 
 def draw_card(path: Path, name: str, colours: dict[str, str]) -> None:
+    from PIL import Image, ImageDraw
     image = Image.new("RGB", SIZE, colours["bg"])
     draw = ImageDraw.Draw(image)
     draw.text((80, 78), name, font=font(36, 650), fill=colours["accent-hi"], anchor="lt")
@@ -57,6 +59,7 @@ def draw_card(path: Path, name: str, colours: dict[str, str]) -> None:
 
 
 def draw_icon(source: Path, target: Path) -> None:
+    from PIL import Image
     with Image.open(source) as icon:
         save_png(icon.resize((192, 192), Image.Resampling.LANCZOS), target)
 

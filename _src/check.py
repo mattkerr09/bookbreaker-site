@@ -4,9 +4,8 @@ Why each check exists:
 - BANNED: Dodo reviews the site before deciding on the product form. BookBreaker does not show wagers, sportsbook
   prices, tips or prizes, or link to sportsbooks. The banned words cover betting terms such as odds, picks, bets,
   edge, +EV and arbitrage. The domain name is the one allowed use of ".bet".
-- LINKS: every internal link must resolve to a built file. The only allowed outbound links are the company site
-  once per page, the analytics script and cited data sources. Links to sportsbooks fail.
-- LEFTOVERS: no directory or file from the old product may survive into the published tree.
+- LINKS: every internal link must resolve to a built file. Only analytics and cited data sources may link out. Links to sportsbooks fail.
+- LEFTOVERS: only exact registered redirect stubs may occupy the old routes.
 """
 from __future__ import annotations
 
@@ -18,12 +17,11 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PIL import Image
-
 import build
+import old_urls
 import og
 from alternatives import ALTERNATIVE_PATHS
-from pages import PUBLISHED
+from pages import PUBLISHED, REDIRECTS
 
 SITE = Path(__file__).resolve().parents[1]
 from content import NFL_LICENSE, NO_LINK_HOSTS
@@ -39,7 +37,7 @@ DOMAIN = re.compile(r"bookbreaker\.bet", re.I)
 RECORDED_NAMES = re.compile(r"\bDrew Lock\b")
 OWN_HOST = "bookbreaker.bet"
 NAME = build.NAME
-ALLOWED_HOSTS = {"kerrandcompanyholdings.com", "plausible.io", "github.com", "schema.org", "www.sitemaps.org"}
+ALLOWED_HOSTS = {"plausible.io", "github.com", "schema.org", "www.sitemaps.org"}
 LEFTOVERS = ["guides", "sportsbooks", "calculators", "go", "promo-codes", "vs", "for", "best", "what-your-record-proves",
              "responsible-gambling", "offers", "how-we-are-paid", "how-it-works", "download", "ask", "ai-assistants",
              "account-longevity", "releases", "data", "media", "terms", "updater.json", "calc.js", "calc.py",
@@ -59,12 +57,27 @@ def allowed_hosts() -> set[str]:
 
 def image_issues(name: str, data: bytes, size: tuple[int, int], max_bytes: int | None = None) -> list[str]:
     try:
-        with Image.open(io.BytesIO(data)) as image:
-            if image.format != "PNG" or image.size != size:
-                return [f"{name}: expected a {size[0]}x{size[1]} PNG"]
-            image.verify()
-    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-        return [f"{name}: invalid PNG"]
+        from PIL import Image
+    except ModuleNotFoundError as error:
+        if error.name != 'PIL':
+            raise
+        # In an export-only checkout accept ONLY the two byte-identical PNGs
+        # verified by the archived build, never a new or unrecognised image.
+        from hashlib import sha256
+        baseline = Path(__file__).parent / 'tests/fixtures/home-baseline.json'
+        expected = json.loads(baseline.read_text())['sha256']
+        if name not in ('og.png', 'icon-192.png') or sha256(data).hexdigest() != expected[name]:
+            return [f"{name}: invalid PNG or changed image requires Pillow"]
+        if data[16:24] != b''.join(n.to_bytes(4, 'big') for n in size):
+            return [f"{name}: expected a {size[0]}x{size[1]} PNG"]
+    else:
+        try:
+            with Image.open(io.BytesIO(data)) as image:
+                if image.format != "PNG" or image.size != size:
+                    return [f"{name}: expected a {size[0]}x{size[1]} PNG"]
+                image.verify()
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+            return [f"{name}: invalid PNG"]
     if max_bytes is not None and len(data) >= max_bytes:
         return [f"{name}: must be under {max_bytes} bytes"]
     return []
@@ -146,13 +159,18 @@ def main() -> int:
     hosts = allowed_hosts()
     published = {}
     paths = published_paths()
-    for rel in paths:
+    # Indexable content keeps every head and footer rule. A redirect must
+    # match the entire minimal template as well as the word and link rules.
+    redirects = {rel: old_urls.moved_page(target) for rel, target in REDIRECTS.items()} if OWN_HOST == old_urls.HOST else {}
+    fails.extend(old_urls.tree_issues(SITE, redirects))
+    for rel in [*paths, *redirects]:
         p = SITE / rel
         if not p.exists():
             fails.append(f"missing {rel}")
             continue
         text = p.read_text()
-        published[rel] = text
+        if rel not in redirects:
+            published[rel] = text
         visible = text.replace(PLAUSIBLE_OPTIONS, "\n\n", 1) if rel == "home.js" else text
         visible = RECORDED_NAMES.sub("", DOMAIN.sub("", re.sub(r"<script[^>]*src=\"[^\"]*\"", "", visible)))
         for m in BANNED.finditer(visible):
@@ -175,13 +193,29 @@ def main() -> int:
                     continue
                 if host not in hosts:
                     fails.append(f"{rel}: outbound link to {host} is not allowed")
-            if text.count("https://kerrandcompanyholdings.com/") > 1 + text.count('"url": "https://kerrandcompanyholdings.com/"'):
-                fails.append(f"{rel}: more than one company link")
+            # Only the Organization identity in the home JSON-LD is retained.
+            if text.count(build.COMPANY_URL) != text.count(f'"url": "{build.COMPANY_URL}"'):
+                fails.append(f"{rel}: unexpected company link")
     fails.extend(floor_issues(published))
+    roots = {rel.split('/')[0] for rel in redirects}
     for name in LEFTOVERS:
+        if name in roots:
+            continue  # tree_issues checked every entry, including non-HTML files.
+        if name == '_build' and redirects and (SITE / name).is_dir() and not (SITE / name).is_symlink():
+            # 5342e721 removed the old generator. Only the private recovery
+            # sources and records are permitted here, never public assets.
+            private = {'build_old_urls_1220.py', 'check_old_urls_1220.py', 'old_url_destinations.tsv',
+                       'old_urls_1220.txt', 'player_examples_1220.txt'}
+            for entry in (SITE / name).rglob('*'):
+                rel = entry.relative_to(SITE / name).as_posix()
+                if entry.is_symlink() or not (
+                        (entry.is_file() and rel in private) or (entry.is_dir() and rel == '__pycache__')
+                        or re.fullmatch(r'__pycache__/(?:build|check)_old_urls_1220\.cpython-\d+\.pyc', rel)):
+                    fails.append(f"leftover from the old product: {name}/{rel}")
+            continue
         if (SITE / name).exists():
             fails.append(f"leftover from the old product: {name}")
-    expected_paths = set(paths)
+    expected_paths = set(paths) | set(redirects)
     for p in SITE.rglob("*.html"):
         rel = str(p.relative_to(SITE))
         if not rel.startswith("_src") and not any(part.startswith(".") for part in p.relative_to(SITE).parts) \

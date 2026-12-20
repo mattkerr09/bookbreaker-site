@@ -12,6 +12,8 @@ import re
 from functools import partial
 from pathlib import Path
 
+import old_urls
+import worked_examples
 import alternatives
 from articles import ARTICLE_BODIES, LINEMATE, linemate
 import checker
@@ -87,7 +89,8 @@ def position_links() -> str:
 
 def player_search_config(p: dict) -> dict:
     title = f'{p["name"]} stats with the game count behind every trend'
-    return dict(p, title=title, heading=p['title'], modified=SEARCH_UPDATED,
+    modified = worked_examples.MODIFIED if p['short_slug'] in worked_examples.PLAYERS else SEARCH_UPDATED
+    return dict(p, title=title, heading=p['title'], modified=modified,
                 description=f'{title}. See games played and counts at common {p["stat"].replace("_", " ")} marks.')
 
 
@@ -105,6 +108,9 @@ def player_search_body(p: dict, report: dict) -> str:
     links = (f'<li><a href="/{hub["slug"]}/">{e(hub["title"])}</a></li>'
              + ''.join(f'<li>{player_link(other)} · {other["position"]}</li>' for other in peers))
     body = player_body(dict(p, title=p['heading']), report)
+    if p['short_slug'] in worked_examples.PLAYERS:
+        marker = worked_examples.PLAYER_BODY
+        body = body.replace(marker, marker + worked_examples.worked_example(p, report), 1)
     # Extend the game-log template at its lede and replace its original teammate links.
     body = re.sub(r'<li><a href="/nfl-player-stats/[^/"]+/">[^<]+</a> · (?:QB|RB|WR|TE)</li>', '', body)
     return (body.replace('<p class="byline">', player_counts(p, report) + '<p class="byline">', 1)
@@ -240,7 +246,7 @@ def page(path: str, title: str, description: str, body: str, body_class: str = "
 <div>
 <p class="foot-head">Company</p>
 <p><a href="/about/">About</a></p>
-<p><a href="{COMPANY_URL}">Made by Kerr &amp; Company</a></p>
+<p>Made by Kerr &amp; Company</p>
 </div>
 </div>
 <p class="foot-fine">Not affiliated with the NBA, NFL, MLB or NHL, or with any team. Names and statistics only. Checked
@@ -700,6 +706,10 @@ def main() -> None:
             body = team_body(config, reports[code], now.get(code, []), team_players(code))
         files[f"{config['slug']}/index.html"] = render(f"/{config['slug']}/", config['title'], config['description'],
                                                       body, "search", schemas)
+    if ORIGIN == old_urls.ORIGIN:
+        if set(files) & old_urls.REDIRECTS.keys():
+            raise ValueError('A redirect would overwrite a content page')
+        files.update(old_urls.redirect_pages())
     for rel, text in files.items():
         out = SITE / rel
         data = text.encode("utf-8")

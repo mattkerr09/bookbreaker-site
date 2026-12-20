@@ -18,7 +18,7 @@ import build
 import checker
 from content import CLAIMS, FACTS
 from costs import annual_cost, planned_cost
-from page_rules import ANALYTICS_INIT, ANALYTICS_SRC, Document, Node, clean
+from page_rules import archived_footer, ANALYTICS_INIT, ANALYTICS_SRC, Document, Node, clean
 from pages import PLAYER_PAGES
 
 
@@ -248,7 +248,10 @@ build.main()
 
             def verify(read):
                 for path, digest in baseline['sha256'].items():
-                    self.assertEqual(sha256(read(site / path)).hexdigest(), digest, path)
+                    data = read(site / path)
+                    if path.endswith('.html'):
+                        data = archived_footer(data)
+                    self.assertEqual(sha256(data).hexdigest(), digest, path)
 
             read = Path.read_bytes
             wrong = site / 'support/index.html'

@@ -409,7 +409,11 @@ class NFLPlayerTests(unittest.TestCase):
         ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
         entries = {u.find('s:loc', ns).text: u.find('s:lastmod', ns).text for u in ET.fromstring(read('sitemap.xml'))}
         for path in PLAYER_PATHS:
-            self.assertEqual(entries[ORIGIN + '/' + path.removesuffix('index.html')], SEARCH_UPDATED)
+            # b5c90469 added the dated examples. Each date must match its page.
+            worked = 'id="worked-hit-rate-example"' in read(path)
+            day = '2026-12-20' if worked else SEARCH_UPDATED
+            self.assertEqual(entries[ORIGIN + '/' + path.removesuffix('index.html')], day)
+            self.assertIn(f'"dateModified": "{day}"', read(path))
         self.assertEqual(read('llms.txt').count(f'[NFL player stats]({ORIGIN}/nfl-player-stats/)'), 1)
 
     def test_jaccard_limits(self):

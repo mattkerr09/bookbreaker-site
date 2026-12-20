@@ -17,7 +17,7 @@ sys.path.insert(0, str(SOURCE))
 from build import COMPANY_URL, EMAIL, ORIGIN
 from check import BANNED, DOMAIN, published_paths
 from content import CLAIMS, FACTS, NFL_LICENSE
-from page_rules import Document, clean, jaccard, registry_issues, shingles
+from page_rules import archived_footer, Document, clean, jaccard, registry_issues, shingles
 from stats import NFL_SOURCE
 
 
@@ -62,8 +62,8 @@ def test_comparison_page(slug, rival, stats_fact, source_label, name):
     assert not doc.all('del') and not doc.all('s')
     outbound = [a.attrs['href'] for a in doc.all('a') if not a.attrs['href'].startswith(('/', '#'))
                 or a.attrs['href'].startswith('//')]
-    assert outbound.count(COMPANY_URL) == 1
-    assert set(outbound) <= {COMPANY_URL, f'mailto:{EMAIL}', NFL_SOURCE, NFL_LICENSE,
+    assert COMPANY_URL not in outbound
+    assert set(outbound) <= {f'mailto:{EMAIL}', NFL_SOURCE, NFL_LICENSE,
                              'https://github.com/nflverse/nflverse-data'}
 
     faq, = doc.classes('search-faq')
@@ -114,7 +114,7 @@ def test_linemate_bytes_except_the_two_new_links():
         assert source.count(link) == 1
         source = source.replace(link, b'', 1)
     # The expected page includes the instruction to match the checker's 2026 games to the player log.
-    assert sha256(source).hexdigest() == 'cb11daab4adfd78c86a3e6147f65af10dc7a95b25ea5a94c0edfa8c408b24fb6'
+    assert sha256(archived_footer(source)).hexdigest() == 'cb11daab4adfd78c86a3e6147f65af10dc7a95b25ea5a94c0edfa8c408b24fb6'
 
 
 def test_alternatives_have_their_own_text():

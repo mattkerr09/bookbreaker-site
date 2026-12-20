@@ -10,6 +10,7 @@ from statistics import mean, median
 
 from content import cell, cta, e, faq, nfl_credit, table
 from nfl import TEAM_BY_CODE, count_text, interval, team_link
+from worked_examples import PLAYERS as EXAMPLE_PLAYERS
 from pages import PLAYER_INDEX, PLAYER_PAGES, PLAYER_RUNS
 from nfl_2026 import long_date
 from player_data import (PLAYER_2026_READ, PLAYER_2026_SOURCE, PLAYER_READ, PLAYER_SOURCES, read_2026_rows,
@@ -389,8 +390,10 @@ def player_chart(p: dict, r: dict) -> str:
     points = ' '.join(f"{x(g['week'])},{y(g['yards']):.1f}" for g in r['games'])
     field, label = ROLE_FIELD[p['position']], ROLE_LABEL[p['position']]
     singular = ROLE_SINGULAR[p['position']]
+    # Compact chart labels leave room for the worked count without dropping workload data.
+    separator = ', ' if p.get('short_slug') in EXAMPLE_PLAYERS else ' on '
     dots = ''.join(f'<circle cx="{x(g["week"])}" cy="{y(g["yards"]):.1f}" r="3">'
-                   f'<title>Week {g["week"]}: {g["yards"]} yards on {g[field]} '
+                   f'<title>Week {g["week"]}: {g["yards"]} yards{separator}{g[field]} '
                    f'{singular if g[field] == 1 else label}</title>'
                    '</circle>' for g in r['games'])
     return (f'<figure class="score-chart player-chart"><svg viewBox="0 0 580 224" role="img" '

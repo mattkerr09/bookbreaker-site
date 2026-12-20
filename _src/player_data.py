@@ -122,3 +122,43 @@ def thresholds(mid: float) -> tuple[int, int, int]:
     base = math.ceil(mid)
     # Halfway values round upward, rather than Python's even-number rounding.
     return tuple(5 * math.floor(base * factor / 5 + .5) for factor in (.75, 1, 1.25))
+
+
+def published_logs() -> list[dict]:
+    """Recover the static inventory and 2025 yardage from the public regular-season checker.
+
+    This is for inspecting already built pages without the raw export. It cannot
+    supply player IDs, other fields or schedule joins for a build.
+    """
+    import json
+    from datetime import date, timedelta
+
+    path = Path(__file__).resolve().parents[1] / 'streak-checker/nfl.json'
+    data = json.loads(path.read_text())
+    epoch = date.fromisoformat(data['epoch'])
+    if data['read'] != PLAYER_2026_READ:
+        raise ValueError('Stale player checker read')
+    players = []
+    for item in data['players']:
+        # January belongs to the preceding NFL regular season.
+        games = item['g']
+        if (games != sorted(games) or len({g[0] for g in games}) != len(games)
+                or any(type(g[2]) is not int for g in games)):
+            raise ValueError('Invalid game log')
+        season = [(epoch + timedelta(days=day), yards) for day, _, yards in games]
+        season = [(day.isoformat(), yards) for day, yards in season
+                  if date(2025, 9, 1) <= day < date(2026, 2, 1)]
+        scores = [yards for _, yards in season]
+        if len(scores) < 8 or median(scores) < 10:
+            continue
+        slug = name_slug(item['n'])
+        stat = MAIN_STAT[item['p']]
+        if stat.replace('_', ' ') != item['s']:
+            raise ValueError(f'Wrong stat for {slug}')
+        players.append(dict(slug='nfl-player-stats/' + slug, short_slug=slug, name=item['n'],
+                            position=item['p'], stat=stat, scores=scores, median=median(scores),
+                            dates=[day for day, _ in season], games=len(season),
+                            title=f"{item['n']} {item['s']} by game, 2025 season"))
+    if len({p['slug'] for p in players}) != 273 or len(players) != 273:
+        raise ValueError('Expected the 273 distinct published player logs')
+    return sorted(players, key=lambda p: p['name'])

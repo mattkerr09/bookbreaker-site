@@ -14,16 +14,11 @@ import xml.etree.ElementTree as ET
 SITE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(SITE / "_src"), str(SITE / "scripts")]
 from stage_public import public
+from old_urls import REDIRECTS, MOVED_TEXT, ORIGIN, moved_page
+from worked_examples import BYLINE, EXAMPLE_ID, MODIFIED, PLAYERS, UNIDENTIFIED
 
-ORIGIN = "https://bookbreaker.bet"
 PIVOT = "5342e721"
-MOVE_ROOTS = {"best", "calculators", "vs"}
-MOVED_TEXT = "This page moved: BookBreaker is now a player-stats checker"
-PLAYER_LIST = Path(__file__).with_name("player_examples_1220.txt")
 KNOWN_PLAYERS = {"jahmyr-gibbs", "ashton-jeanty", "patrick-mahomes"}
-EXAMPLE_ID = 'id="worked-hit-rate-example"'
-MODIFIED = "2026-12-20"
-BYLINE = "Added 20 December 2026 by Kerr & Company"
 
 
 def deleted_pages():
@@ -96,6 +91,10 @@ def check_moves(files, dates):
     absent = []
     listed_paths = {urlsplit(url).path.rstrip("/").removesuffix("/index.html")
                     for url in dates}
+    if files != list(REDIRECTS) or len(files) != 174:
+        problems.append("Redirect inventory differs from the deleted HTML files")
+    if len(dates) != 331 or len(ET.parse(SITE / "sitemap.xml").getroot()) != 331:
+        problems.append("Expected 331 distinct sitemap entries")
     checked = 0
     for file in files:
         path = url_path(file)
@@ -105,17 +104,22 @@ def check_moves(files, dates):
         if page is None:
             absent.append(file)
             continue
-        head = PageHead(page.read_text(encoding="utf-8"))
-        if (head.canonicals != [ORIGIN + path] or head.has_base
-                or MOVED_TEXT not in " ".join(" ".join(head.main_text).split())):
-            problems.append(f"{path} needs the self canonical and moved notice")
-            continue
-        refresh = re.fullmatch(r"0\s*;\s*url=(/[a-z0-9/-]+/)", head.refresh[0], re.I) \
+        source = page.read_text(encoding="utf-8")
+        head = PageHead(source)
+        refresh = re.fullmatch(r"0\s*;\s*url=(/(?:[a-z0-9-]+/)*)", head.refresh[0], re.I) \
             if len(head.refresh) == 1 else None
         if not refresh or head.links != [refresh[1]]:
             problems.append(f"{path} needs one zero-delay refresh and a matching link")
             continue
         target = refresh[1]
+        # The old-domain move must agree with the final page, just as in
+        # _src/redirects.py. A self-canonical contradicts the zero-delay move.
+        if (target != REDIRECTS.get(file) or head.canonicals != [ORIGIN + target]
+                or head.has_base or "noindex" in source.lower()
+                or MOVED_TEXT not in " ".join(" ".join(head.main_text).split())
+                or source != moved_page(target)):
+            problems.append(f"{path} needs the registered destination canonical, visible link and moved notice")
+            continue
         target_file = public_file(target)
         if ORIGIN + target not in dates or target_file is None:
             problems.append(f"{path} points to {target}, which is not a built sitemap page")
@@ -125,40 +129,41 @@ def check_moves(files, dates):
             problems.append(f"{path} points to {target}, which is not a final canonical page")
             continue
         checked += 1
-    within_scope = [file for file in absent if file.split("/")[0] in MOVE_ROOTS]
-    outside_scope = len(absent) - len(within_scope)
-    if within_scope:
-        problems.append(f"{len(within_scope)} in-scope moved pages missing: "
-                        + ", ".join(map(url_path, within_scope)))
-    if outside_scope:
-        problems.append(f"{outside_scope} moved pages missing outside allowed paths "
-                        "(see --list-old-urls)")
+    if absent:
+        problems.append(f"{len(absent)} moved pages missing: " + ", ".join(map(url_path, absent)))
     print(f"Verified {checked}/{len(files)} deleted HTML routes in the static Pages output")
     return problems
 
 
 def selected_players():
-    if not PLAYER_LIST.exists():
-        return sorted(KNOWN_PLAYERS)
-    return [line.strip() for line in PLAYER_LIST.read_text(encoding="utf-8").splitlines()
-            if line.strip() and not line.startswith("#")]
+    return list(PLAYERS)
 
 
 def check_examples(dates):
-    from nfl_players import player_reports
-    from pages import PLAYER_PAGES
+    from player_data import PLAYER_DATA, published_logs, thresholds
+    from stats import rate
 
     requested = selected_players()
-    players = {p["slug"].split("/")[-1]: p for p in PLAYER_PAGES}
     selection = set(requested)
     problems = []
-    if len(requested) != 10 or len(selection) != 10 or not KNOWN_PLAYERS <= selection:
-        problems.append(f"Search Console selection needs 10 distinct player pages, including the "
-                        f"three named in the brief. Found {len(selection)} recorded")
+    # b5c90469 records exactly three names. The remaining seven slots have
+    # no identities in the saved selection. Do not guess from page order.
+    if (not KNOWN_PLAYERS <= selection or len(requested) != len(selection)
+            or len(selection) + UNIDENTIFIED != 10):
+        problems.append("Worked examples must match the distinct recorded player names")
+    players = {p["short_slug"]: p for p in published_logs()}
     if selection - players.keys():
         problems.append("Unknown player slugs: " + ", ".join(sorted(selection - players.keys())))
 
-    reports = player_reports(players=[players[slug] for slug in requested if slug in players])
+    reports = {}
+    if PLAYER_DATA.exists():
+        from nfl_players import player_reports
+        from pages import PLAYER_PAGES
+        named = [p for p in PLAYER_PAGES if p["short_slug"] in selection]
+        raw = player_reports(players=named)
+        reports = {p["short_slug"]: raw[p["player_id"]] for p in named}
+        if reports.keys() != selection:
+            problems.append("Missing raw player report")
     checked = 0
     example = re.compile(r'<section id="worked-hit-rate-example"[^>]*>(.*?)</section>', re.S)
     for slug, player in players.items():
@@ -180,7 +185,24 @@ def check_examples(dates):
         from html import unescape
         visible = unescape(re.sub(r"<[^>]+>", " ", sections[0]))
         visible = " ".join(visible.split())
-        report = reports[player["player_id"]]
+        scores = player["scores"]
+        threshold = thresholds(player["median"])[1]
+        report = dict(scores=scores, threshold=threshold, last=rate(scores[-10:], threshold),
+                      season=rate(scores, threshold))
+        if slug in reports and any(reports[slug][key] != value for key, value in report.items()):
+            problems.append(f"{path} differs from the source player report")
+        # Check every 2025 row too. The public checker uses day offsets and the
+        # page uses a week/date table, so a shifted game must fail either way.
+        table = re.search(r'<table><caption>[^<]*: 2025 log .*?</table>', source, re.S)
+        cells = re.findall(r'<tr>(.*?)</tr>', table[0], re.S) if table else []
+        rows = [re.findall(r'<t[hd][^>]*>(.*?)</t[hd]>', row) for row in cells]
+        column = player["stat"].replace("_", " ").capitalize()
+        if (not rows or rows[0].count(column) != 1 or rows[0].count("Date") != 1
+                or any(len(row) != len(rows[0]) for row in rows[1:])
+                or [row[rows[0].index("Date")] for row in rows[1:]] != player["dates"]
+                or [row[rows[0].index(column)] for row in rows[1:]] != list(map(str, scores))):
+            problems.append(f"{path} game log differs from the published checker")
+            continue
         recent, season = report["last"], report["season"]
         yards = ", ".join(f"{value:,}" for value in report["scores"][-10:])
         pieces = [
@@ -202,7 +224,8 @@ def check_examples(dates):
             problems.append(f"{path} needs the example date in its Article and sitemap")
             continue
         checked += 1
-    print(f"Verified {checked}/10 player examples against the local game data")
+    print(f"Verified {checked}/{len(requested)} named examples against local game data. "
+          f"{UNIDENTIFIED} of 10 identities unavailable in the selection record.")
     return problems
 
 

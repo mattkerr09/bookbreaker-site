@@ -36,17 +36,26 @@ def game_count(values, mark):
 class SearchPageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.logs = defaultdict(list)
-        stats = {p['player_id']: p['stat'] for p in PLAYER_PAGES}
-        for row in [*read_player_rows(), *read_2026_rows()]:
-            player_id = row['player_id']
-            if player_id in stats:
-                cls.logs[player_id, row['season']].append(int(float(row[stats[player_id]] or 0)))
         cls.sources = {f'/{path.removesuffix("index.html")}': (SITE / path).read_text()
                        for path in published_paths() if path.endswith('.html')}
         cls.pages = {url: Document(source).root for url, source in cls.sources.items()}
 
+    @classmethod
+    def raw_logs(cls):
+        # The sitemap and similarity checks above the CSV boundary must also
+        # run against a static export. Recounts still require both raw reads.
+        if not hasattr(cls, 'logs'):
+            rows = [*read_player_rows(), *read_2026_rows()]
+            stats = {p['player_id']: p['stat'] for p in PLAYER_PAGES}
+            cls.logs = defaultdict(list)
+            for row in rows:
+                player_id = row['player_id']
+                if player_id in stats:
+                    cls.logs[player_id, row['season']].append(int(float(row[stats[player_id]] or 0)))
+        return cls.logs
+
     def test_player_counts_metadata_and_nearest_links(self):
+        logs = self.raw_logs()
         player_urls = {f'/{p["slug"]}/' for p in PLAYER_PAGES}
         for p in PLAYER_PAGES:
             with self.subTest(player=p['name']):
@@ -59,8 +68,8 @@ class SearchPageTests(unittest.TestCase):
                 hero, = doc.classes('search-hero')
                 summary, = hero.classes('player-counts')
                 self.assertLess(hero.children.index(hero.all('h1')[0]), hero.children.index(summary))
-                past = self.logs[p['player_id'], '2025']
-                current = self.logs[p['player_id'], '2026']
+                past = logs[p['player_id'], '2025']
+                current = logs[p['player_id'], '2026']
                 rows = summary.all('tbody')[0].all('tr')
                 marks = MARKS[p['position']]
                 self.assertEqual(len(rows), len(marks))
@@ -82,6 +91,7 @@ class SearchPageTests(unittest.TestCase):
                 self.assertIn(POSITION_URLS[p['position']], links(onward))
 
     def test_hubs_list_every_player_at_the_same_mark(self):
+        logs = self.raw_logs()
         llms = (SITE / 'llms.txt').read_text()
         home, = self.pages['/'].all('main')
         index, = self.pages['/nfl-player-stats/'].all('main')
@@ -93,13 +103,14 @@ class SearchPageTests(unittest.TestCase):
             expected = {}
             for p in PLAYER_PAGES:
                 if p['position'] == position:
-                    scores = self.logs[p['player_id'], '2025']
+                    scores = logs[p['player_id'], '2025']
                     expected[f'/{p["slug"]}/'] = [str(len(scores)), game_count(scores, MARKS[position][1])]
             self.assertEqual(len(rows), len(expected))
             self.assertEqual({links(row)[0]: [clean(n.text()) for n in row.all('td')] for row in rows}, expected)
         self.assertIn(f'free [Streak checker]({ORIGIN}/streak-checker/)', llms)
 
     def test_comparison_checks_have_results_dates_and_sources(self):
+        logs = self.raw_logs()
         main, = self.pages['/linemate-alternative/'].all('main')
         rows = main.all('tbody')[0].all('tr')
         rival_keys = ('linemate-platform', 'linemate-rating', 'linemate-price')
@@ -135,7 +146,7 @@ class SearchPageTests(unittest.TestCase):
         self.assertIn(PLAYER_SOURCES[1], links(rows[-1]))
         self.assertEqual(rows[-1].all('time')[0].attrs['datetime'], '2026-12-10')
         self.assertEqual(clean(rows[-1].all('td')[0].text()),
-                         game_count(self.logs[p['player_id'], '2025'], 75))
+                         game_count(logs[p['player_id'], '2025'], 75))
 
     def test_every_sitemap_page_is_reachable_from_home(self):
         sitemap = ET.parse(SITE / 'sitemap.xml')

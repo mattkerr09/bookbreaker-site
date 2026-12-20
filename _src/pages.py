@@ -9,7 +9,8 @@ SITE_CHECKED = "22 November 2026"
 SITE_CHECKED_ISO = "2026-11-22"
 PUBLISHED_ISO = "2026-11-21"
 
-from player_data import PLAYER_2026_CHECKED, PLAYER_2026_READ, player_catalog, with_2026
+from old_urls import REDIRECTS
+from player_data import PLAYER_DATA, published_logs, PLAYER_2026_CHECKED, PLAYER_2026_READ, player_catalog, with_2026
 from stats import NFL_READ_2026
 
 SEARCH_PAGES = [
@@ -75,7 +76,8 @@ PLAYER_INDEX = {"slug": "nfl-player-stats", "title": "NFL player stats by game, 
 PLAYER_RUNS = {"slug": "nfl-player-runs", "title": "NFL player runs at their yardage marks",
                "description": "See current and longest NFL player runs at each player's own yardage mark across the 2024, 2025 and 2026 regular seasons.",
                "modified": PLAYER_2026_READ}
-PLAYER_PAGES = with_2026(player_catalog())
+# Only the static inventory is available without the raw NFL export.
+PLAYER_PAGES = with_2026(player_catalog()) if PLAYER_DATA.exists() else published_logs()
 PLAYER_DATA_PAGES = [PLAYER_INDEX, *PLAYER_PAGES]
 PLAYER_PATHS = [f"{page['slug']}/index.html" for page in PLAYER_DATA_PAGES]
 TEAM_CHECKER_SLUG = "nfl-team-points-checker"

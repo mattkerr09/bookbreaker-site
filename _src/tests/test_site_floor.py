@@ -12,8 +12,6 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from PIL import Image, ImageChops
-
 SOURCE = Path(__file__).resolve().parents[1]
 SITE = SOURCE.parent
 sys.path.insert(0, str(SOURCE))
@@ -87,6 +85,7 @@ class SiteFloorTests(unittest.TestCase):
             self.assert_rejected('robots.txt', broken, 'crawler groups or sitemap URL')
 
     def test_social_card_has_safe_margins_and_is_repeatable(self):
+        from PIL import Image, ImageChops
         source = SITE / 'og.png'
         data = source.read_bytes()
         self.assertLess(len(data), 300_000)
@@ -110,6 +109,7 @@ class SiteFloorTests(unittest.TestCase):
         self.assertEqual(check.image_issues('og.png', data, og.SIZE, og.MAX_BYTES), [])
 
     def test_icon_is_resized_from_the_existing_mark(self):
+        from PIL import Image
         data = (SITE / 'icon-192.png').read_bytes()
         with Image.open(SITE / 'icon-512.png') as original, Image.open(io.BytesIO(data)) as icon:
             self.assertEqual((icon.format, icon.size), ('PNG', (192, 192)))
@@ -192,7 +192,9 @@ class SiteFloorTests(unittest.TestCase):
                 for title, answer, _ in rows
             ]},
         ])
-        self.assertEqual([a.attrs['href'] for a in doc.all('a') if a.attrs['href'] == company['url']], [company['url']])
+        # The December 20 link restriction keeps the Organization identity but no outbound anchor.
+        self.assertNotIn(company['url'], [a.attrs['href'] for a in doc.all('a')])
+        self.assertEqual(home.count('<p>Made by Kerr &amp; Company</p>'), 1)
         answer = SEARCH_PAGES[0]['answer']
         self.assert_rejected('index.html', home.replace(json.dumps(answer), '"Different answer."', 1), 'JSON-LD')
         self.assert_rejected('index.html', home.replace(f'<p>{answer}</p>', '<p>Different answer.</p>', 1), 'FAQ count')
@@ -287,7 +289,8 @@ class SiteFloorTests(unittest.TestCase):
                 links = [a for a in footer.all('a') if a.attrs['href'] == '/about/']
                 self.assertEqual([clean(a.text()) for a in links], ['About'], path)
                 self.assertIn(links[0], company_group.all('a'), path)
-                self.assertEqual([a.attrs['href'] for a in footer.all('a')].count(build.COMPANY_URL), 1, path)
+                self.assertNotIn(build.COMPANY_URL, [a.attrs['href'] for a in footer.all('a')], path)
+                self.assertEqual(clean(company_group.text()).count('Made by Kerr & Company'), 1, path)
 
         broken = self.published['404.html'].replace('<p><a href="/about/">About</a></p>', '')
         with patch.dict(self.published, {'404.html': broken}), self.assertRaises(AssertionError):

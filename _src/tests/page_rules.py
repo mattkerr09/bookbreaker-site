@@ -181,3 +181,16 @@ def registry_issues(source: str, facts: dict, claims: dict) -> list[str]:
     if re.search(r'\bBookBreaker\s+(?:shows|keeps|works|offers|uses|supports|covers|checks|runs|downloads|has|needs|lets|gives|puts|stores|requires|provides|displays|computes)\b', unclaimed, re.I):
         errors.append('present action')
     return errors
+
+
+def archived_footer(data: bytes) -> bytes:
+    """Prove the December 20 no-cross-site change against the original byte fixtures.
+
+    Require exactly the new plain credit, then reconstruct the one historical
+    anchor for the original digest. No other byte is allowed to differ.
+    """
+    before = b'<p><a href="https://kerrandcompanyholdings.com/">Made by Kerr &amp; Company</a></p>'
+    after = b'<p>Made by Kerr &amp; Company</p>'
+    if data.count(after) != 1 or before in data:
+        raise AssertionError('Expected one unlinked maker credit')
+    return data.replace(after, before, 1)
